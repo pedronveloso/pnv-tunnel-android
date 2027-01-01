@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import kotlinx.collections.immutable.immutableListOf
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import net.openconnect_vpn.android.data.TunnelBytes
 import net.openconnect_vpn.android.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -90,5 +91,19 @@ class TrafficScreenTest {
         compose.onNodeWithText("Erase all-time totals").performClick()
         compose.onNodeWithText("Erase").performClick()
         assertEquals(1, erased)
+    }
+
+    @Test
+    fun theEraseQuestionStaysWhileTrafficGoesOn() {
+        allTime = saved
+        open()
+        compose.onNodeWithText("All time").performClick()
+        compose.onNodeWithText("Erase all-time totals").performClick()
+
+        // enough new apps to push the button off the screen
+        val more = (1..30).map { AppTrafficRow(null, immutableListOf("App $it"), TunnelBytes(10_000L + it, 0), "app$it") }
+        allTime = saved.copy(apps = (saved.apps + more).toPersistentList())
+
+        compose.onNodeWithText("Erase all-time totals?").assertIsDisplayed()
     }
 }

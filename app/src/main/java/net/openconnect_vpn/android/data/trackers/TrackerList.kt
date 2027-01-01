@@ -62,17 +62,24 @@ class TrackerList internal constructor(
          */
         fun parseDomains(list: String, exceptionRules: String, exclusions: String): TrackerList {
             val header = DomainListHeader.parse(list.lineSequence())
+            // without its length, a list cut short cannot be told from a whole one
+            val entries = header.entries ?: throw IOException("The list does not say how long it is")
             val listed = Tracker(owner = "", block = true)
-            val trackers = HashMap<String, Tracker>((header.entries ?: 0) * 4 / 3 + 1)
+            val trackers = HashMap<String, Tracker>()
+            var read = 0
             list.lineSequence().forEach { line ->
                 if (line.isEmpty() || line.startsWith('#')) return@forEach
                 val domain = line.trim()
                 if (!domain.all { it.isLetterOrDigit() || it == '.' || it == '-' || it == '_' }) {
                     throw IOException("The list cannot be read")
                 }
-                if (domain.isNotEmpty()) trackers[domain.lowercase()] = listed
+                if (domain.isNotEmpty()) {
+                    trackers[domain.lowercase()] = listed
+                    read++
+                }
             }
-            if (header.entries != null && trackers.size < header.entries) throw IOException("The list is cut short")
+            // lines, not names: the same name may be listed twice
+            if (read < entries) throw IOException("The list is cut short")
             return TrackerList(
                 version = header.modified,
                 trackers = trackers,

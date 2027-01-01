@@ -38,6 +38,7 @@ import net.openconnect_vpn.android.data.trackers.normalizeDomain
 import net.openconnect_vpn.android.ui.components.ActionRow
 import net.openconnect_vpn.android.ui.components.AllTimeStatus
 import net.openconnect_vpn.android.ui.components.EraseTotalsButton
+import net.openconnect_vpn.android.ui.components.EraseTotalsDialog
 import net.openconnect_vpn.android.ui.components.Period
 import net.openconnect_vpn.android.ui.components.PeriodSelector
 import net.openconnect_vpn.android.ui.components.RowContentPadding
@@ -68,6 +69,14 @@ fun TrackersScreen(
     initialPeriod: Period = Period.SESSION,
 ) {
     var period by rememberSaveable { mutableStateOf(initialPeriod) }
+    var erasing by rememberSaveable { mutableStateOf(false) }
+    if (erasing) {
+        EraseTotalsDialog(
+            stringResource(R.string.totals_erase_trackers),
+            actions::eraseTotals,
+            onDismiss = { erasing = false },
+        )
+    }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -86,7 +95,7 @@ fun TrackersScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            item {
+            item(key = "switches") {
                 SectionCard(title = stringResource(R.string.trackers_switch)) {
                     Text(
                         stringResource(R.string.trackers_switch_summary),
@@ -109,7 +118,7 @@ fun TrackersScreen(
                 }
             }
             if ((state.duckDuckGo || state.hagezi) && state.privateDns) {
-                item {
+                item(key = "private dns") {
                     Text(
                         stringResource(R.string.trackers_private_dns),
                         color = MaterialTheme.colorScheme.error,
@@ -120,31 +129,31 @@ fun TrackersScreen(
             item(key = "period") { PeriodSelector(period, onSelect = { period = it }) }
             when (period) {
                 Period.SESSION -> session(state, actions)
-                Period.ALL_TIME -> allTime(state.allTime, actions)
+                Period.ALL_TIME -> allTime(state.allTime, actions, onErase = { erasing = true })
             }
-            item { Rules(state.allowed, state.blocked, actions) }
-            item { ListCard(state.lists, state.update, onUpdate = actions::updateList) }
+            item(key = "rules") { Rules(state.allowed, state.blocked, actions) }
+            item(key = "lists") { ListCard(state.lists, state.update, onUpdate = actions::updateList) }
         }
     }
 }
 
 private fun LazyListScope.session(state: TrackersUiState, actions: TrackersActions) {
-    item { BlockedCount(state.total) }
+    item(key = "count") { BlockedCount(state.total) }
     if (state.apps.isNotEmpty()) {
-        item { AppCounts(state.apps) }
+        item(key = "apps") { AppCounts(state.apps) }
     }
     if (state.recent.isNotEmpty()) {
-        item { Recent(state.recent, onAllow = actions::allow) }
+        item(key = "recent") { Recent(state.recent, onAllow = actions::allow) }
     }
 }
 
-private fun LazyListScope.allTime(state: AllTimeBlocksUiState, actions: TrackersActions) {
+private fun LazyListScope.allTime(state: AllTimeBlocksUiState, actions: TrackersActions, onErase: () -> Unit) {
     val hasData = state.total > 0
-    item { AllTimeStatus(state.keeping, hasData, state.since, onTurnOn = actions::keepTotals) }
+    item(key = "status") { AllTimeStatus(state.keeping, hasData, state.since, onTurnOn = actions::keepTotals) }
     if (!hasData) return
-    item { BlockedCount(state.total) }
-    item { AppCounts(state.apps) }
-    item { EraseTotalsButton(stringResource(R.string.totals_erase_trackers), actions::eraseTotals) }
+    item(key = "total") { BlockedCount(state.total) }
+    item(key = "total apps") { AppCounts(state.apps) }
+    item(key = "erase") { EraseTotalsButton(onErase) }
 }
 
 @Composable

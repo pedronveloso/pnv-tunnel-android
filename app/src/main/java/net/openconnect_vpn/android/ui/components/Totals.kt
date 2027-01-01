@@ -15,10 +15,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -81,29 +77,31 @@ fun AllTimeStatus(
     }
 }
 
-/** Erases saved totals, after asking. */
 @Composable
-fun EraseTotalsButton(message: String, onErase: () -> Unit, modifier: Modifier = Modifier) {
-    var asking by rememberSaveable { mutableStateOf(false) }
-    TextButton(onClick = { asking = true }, modifier = modifier) { Text(stringResource(R.string.totals_erase)) }
-    if (asking) {
-        AlertDialog(
-            onDismissRequest = { asking = false },
-            title = { Text(stringResource(R.string.totals_erase_title)) },
-            text = { Text(message) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        asking = false
-                        onErase()
-                    },
-                ) { Text(stringResource(R.string.totals_erase_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { asking = false }) { Text(stringResource(R.string.cancel)) }
-            },
-        )
-    }
+fun EraseTotalsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(onClick = onClick, modifier = modifier) { Text(stringResource(R.string.totals_erase)) }
+}
+
+/** Asks before saved totals are erased. Keep it outside lazy lists, whose items come and go. */
+@Composable
+fun EraseTotalsDialog(message: String, onErase: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    AlertDialog(
+        modifier = modifier,
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.totals_erase_title)) },
+        text = { Text(message) },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onDismiss()
+                    onErase()
+                },
+            ) { Text(stringResource(R.string.totals_erase_confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 @AppPreviews
@@ -114,7 +112,7 @@ private fun TotalsPreview() {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 PeriodSelector(Period.ALL_TIME, onSelect = {})
                 AllTimeStatus(keeping = false, hasData = true, since = 1_798_761_600_000, onTurnOn = {})
-                EraseTotalsButton("The totals are removed from this phone.", onErase = {})
+                EraseTotalsButton(onClick = {})
             }
         }
     }

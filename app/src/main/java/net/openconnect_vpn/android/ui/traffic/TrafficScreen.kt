@@ -37,6 +37,7 @@ import net.openconnect_vpn.android.core.OpenVpnService
 import net.openconnect_vpn.android.data.TunnelBytes
 import net.openconnect_vpn.android.ui.components.AllTimeStatus
 import net.openconnect_vpn.android.ui.components.EraseTotalsButton
+import net.openconnect_vpn.android.ui.components.EraseTotalsDialog
 import net.openconnect_vpn.android.ui.components.Period
 import net.openconnect_vpn.android.ui.components.PeriodSelector
 import net.openconnect_vpn.android.ui.components.SectionCard
@@ -57,6 +58,10 @@ internal fun TrafficScreen(
     initialPeriod: Period = Period.SESSION,
 ) {
     var period by rememberSaveable { mutableStateOf(initialPeriod) }
+    var erasing by rememberSaveable { mutableStateOf(false) }
+    if (erasing) {
+        EraseTotalsDialog(stringResource(R.string.totals_erase_traffic), onErase, onDismiss = { erasing = false })
+    }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -78,7 +83,7 @@ internal fun TrafficScreen(
             item(key = "period") { PeriodSelector(period, onSelect = { period = it }) }
             when (period) {
                 Period.SESSION -> session(state)
-                Period.ALL_TIME -> allTime(allTime, onKeepTotals, onErase)
+                Period.ALL_TIME -> allTime(allTime, onKeepTotals, onErase = { erasing = true })
             }
         }
     }
@@ -110,7 +115,7 @@ private fun LazyListScope.allTime(state: AllTimeTrafficUiState, onKeepTotals: ()
         }
     }
     usage(state.apps, state.unattributed, vpnSeen = false)
-    item { EraseTotalsButton(stringResource(R.string.totals_erase_traffic), onErase) }
+    item(key = "erase") { EraseTotalsButton(onErase) }
 }
 
 private fun LazyListScope.usage(apps: List<AppTrafficRow>, unattributed: TunnelBytes, vpnSeen: Boolean) {

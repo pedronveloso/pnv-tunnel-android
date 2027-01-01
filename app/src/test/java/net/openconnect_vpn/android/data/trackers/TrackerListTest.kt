@@ -70,4 +70,18 @@ class TrackerListTest {
     fun anErrorPageIsNotADomainList() {
         TrackerList.parseDomains("<html>Not found</html>", """{"rules": []}""", """{"unprotectedApps": []}""")
     }
+
+    @Test
+    fun aNameListedTwiceDoesNotMakeTheListLookCutShort() {
+        val list = TrackerList.parseDomains(
+            "# Number of entries: 2\na.com\na.com\n", """{"rules": []}""", """{"unprotectedApps": []}""",
+        )
+
+        assertEquals(1, list.domainCount)
+    }
+
+    @Test(expected = IOException::class)
+    fun aListThatDoesNotSayHowLongItIsCannotBeChecked() {
+        TrackerList.parseDomains("a.com\n", """{"rules": []}""", """{"unprotectedApps": []}""")
+    }
 }

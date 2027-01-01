@@ -32,6 +32,7 @@ class TrafficTotalsStore internal constructor(
         private val taken = mutableMapOf<Int, TunnelBytes>()
         private var takenUnattributed = TunnelBytes()
         private val pending = AtomicBoolean()
+        private var finished = false
 
         /* packets come many to a second: save once for each burst */
         internal fun packets() {
@@ -45,6 +46,8 @@ class TrafficTotalsStore internal constructor(
 
         /** Takes what was counted since the last call, and saves it if totals are kept. */
         internal fun collect(settledOnly: Boolean = true): Unit = synchronized(this@TrafficTotalsStore) {
+            // a save may still be waiting when the connection ends: the last figures are already in
+            if (finished) return
             val now = (if (settledOnly) traffic.settledSnapshot() else traffic.snapshot()) ?: return
             val added = mutableMapOf<String, TunnelBytes>()
             now.apps.forEach { (uid, bytes) ->
@@ -62,6 +65,7 @@ class TrafficTotalsStore internal constructor(
         fun finish(): Unit = synchronized(this@TrafficTotalsStore) {
             traffic.onTraffic = null
             collect(settledOnly = false)
+            finished = true
             recorders.remove(this)
         }
     }

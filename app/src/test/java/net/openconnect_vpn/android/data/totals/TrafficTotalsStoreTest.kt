@@ -184,4 +184,18 @@ class TrafficTotalsStoreTest {
 
         assertEquals(mapOf("ok" to TunnelBytes(3, 4)), store.totals.value.apps)
     }
+
+    @Test
+    fun aSaveStillWaitingWhenTheConnectionEndsAddsNothing() {
+        switch.on = true
+        val session = session()
+        val recorder = store.record(session)
+        session.packet(100)
+        recorder.finish()
+        // the owner is named, and the save comes round, before the session is closed
+        resolve()
+        save()
+
+        assertEquals(TunnelBytes(100, 0), store.totals.value.total)
+    }
 }
