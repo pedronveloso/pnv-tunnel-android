@@ -141,6 +141,9 @@
     <string name="totals_erase_title">Erase all-time totals?</string>
     <string name="totals_erase_confirm">Erase</string>
     <string name="totals_erase_traffic">The saved traffic totals are removed from this phone. The current VPN session is not affected.</string>
+    <string name="totals_trackers_title">Keep tracker blocking totals</string>
+    <string name="totals_trackers_summary">Saved on this phone: how many lookups were blocked, per app</string>
+    <string name="totals_erase_trackers">The saved counts of blocked lookups are removed from this phone. The current VPN session is not affected.</string>
     <string name="downloaded">Downloaded</string>
     <string name="uploaded">Uploaded</string>
 
@@ -320,7 +323,6 @@
     <string name="trackers_switch_summary">While the VPN is connected, for apps that use it</string>
     <string name="trackers_private_dns">Private DNS is set to a server name, so lookups bypass the filter. Set Private DNS to Automatic or Off in Android’s network settings.</string>
     <string name="trackers_blocked_title">Blocked lookups</string>
-    <string name="trackers_reset">Reset counts</string>
     <string name="trackers_by_app">By app</string>
     <string name="trackers_unknown_app">Unknown app</string>
     <string name="trackers_recent">Recently blocked</string>

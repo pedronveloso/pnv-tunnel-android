@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -34,6 +35,10 @@ import net.openconnect_vpn.android.R
 import net.openconnect_vpn.android.data.trackers.TrackerListInfo
 import net.openconnect_vpn.android.data.trackers.normalizeDomain
 import net.openconnect_vpn.android.ui.components.ActionRow
+import net.openconnect_vpn.android.ui.components.AllTimeStatus
+import net.openconnect_vpn.android.ui.components.EraseTotalsButton
+import net.openconnect_vpn.android.ui.components.Period
+import net.openconnect_vpn.android.ui.components.PeriodSelector
 import net.openconnect_vpn.android.ui.components.RowContentPadding
 import net.openconnect_vpn.android.ui.components.rowColors
 import net.openconnect_vpn.android.ui.components.SectionCard
@@ -47,13 +52,20 @@ interface TrackersActions {
     fun allow(domain: String)
     fun block(domain: String)
     fun forget(domain: String)
-    fun resetCounts()
+    fun keepTotals()
+    fun eraseTotals()
     fun updateList()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TrackersScreen(state: TrackersUiState, actions: TrackersActions, modifier: Modifier = Modifier) {
+fun TrackersScreen(
+    state: TrackersUiState,
+    actions: TrackersActions,
+    modifier: Modifier = Modifier,
+    initialPeriod: Period = Period.SESSION,
+) {
+    var period by rememberSaveable { mutableStateOf(initialPeriod) }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -91,23 +103,40 @@ fun TrackersScreen(state: TrackersUiState, actions: TrackersActions, modifier: M
                     )
                 }
             }
-            item {
-                SectionCard(title = stringResource(R.string.trackers_blocked_title)) {
-                    InfoRow(title = NumberFormat.getIntegerInstance().format(state.total))
-                    if (state.total > 0) {
-                        ActionRow(title = stringResource(R.string.trackers_reset), onClick = actions::resetCounts)
-                    }
-                }
-            }
-            if (state.apps.isNotEmpty()) {
-                item { AppCounts(state.apps) }
-            }
-            if (state.recent.isNotEmpty()) {
-                item { Recent(state.recent, onAllow = actions::allow) }
+            item(key = "period") { PeriodSelector(period, onSelect = { period = it }) }
+            when (period) {
+                Period.SESSION -> session(state, actions)
+                Period.ALL_TIME -> allTime(state.allTime, actions)
             }
             item { Rules(state.allowed, state.blocked, actions) }
             item { ListCard(state.list, state.update, onUpdate = actions::updateList) }
         }
+    }
+}
+
+private fun LazyListScope.session(state: TrackersUiState, actions: TrackersActions) {
+    item { BlockedCount(state.total) }
+    if (state.apps.isNotEmpty()) {
+        item { AppCounts(state.apps) }
+    }
+    if (state.recent.isNotEmpty()) {
+        item { Recent(state.recent, onAllow = actions::allow) }
+    }
+}
+
+private fun LazyListScope.allTime(state: AllTimeBlocksUiState, actions: TrackersActions) {
+    val hasData = state.total > 0
+    item { AllTimeStatus(state.keeping, hasData, state.since, onTurnOn = actions::keepTotals) }
+    if (!hasData) return
+    item { BlockedCount(state.total) }
+    item { AppCounts(state.apps) }
+    item { EraseTotalsButton(stringResource(R.string.totals_erase_trackers), actions::eraseTotals) }
+}
+
+@Composable
+private fun BlockedCount(total: Long, modifier: Modifier = Modifier) {
+    SectionCard(modifier, title = stringResource(R.string.trackers_blocked_title)) {
+        InfoRow(title = NumberFormat.getIntegerInstance().format(total))
     }
 }
 
@@ -248,7 +277,8 @@ private object NoTrackersActions : TrackersActions {
     override fun allow(domain: String) = Unit
     override fun block(domain: String) = Unit
     override fun forget(domain: String) = Unit
-    override fun resetCounts() = Unit
+    override fun keepTotals() = Unit
+    override fun eraseTotals() = Unit
     override fun updateList() = Unit
 }
 

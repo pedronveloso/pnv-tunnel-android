@@ -370,6 +370,7 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 			}
 		} finally {
 			totals.finish();
+			TrackerStore.get(mContext).flush();
 			traffic.close();
 		}
 		setState(STATE_DISCONNECTED);

@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
 import android.net.ConnectivityManager
 import android.os.Process
+import net.openconnect_vpn.android.data.totals.storedSwitch
 import timber.log.Timber
 import androidx.core.content.edit
 import java.io.ByteArrayOutputStream
@@ -15,7 +16,6 @@ import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.HttpsURLConnection
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,19 +31,25 @@ data class TrackerListInfo(val domains: Int, val version: Long, val downloaded: 
  */
 class TrackerStore private constructor(private val context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("trackers", Context.MODE_PRIVATE)
-    private val countsFile = File(context.filesDir, "tracker-counts.tsv")
     private val listFile = File(context.filesDir, "tracker-list.json")
     private val writer = Executors.newSingleThreadScheduledExecutor { Thread(it, "Tracker counts") }
-    private val writePending = AtomicBoolean()
-    private val stats = TrackerStats(
-        TrackerStats.parse(runCatching { countsFile.readText() }.getOrDefault("")),
+    private val counters = TrackerCounters(
+        file = File(context.noBackupFilesDir, "tracker-totals.tsv"),
+        legacyFile = File(context.filesDir, "tracker-counts.tsv"),
+        switch = context.getSharedPreferences("totals", Context.MODE_PRIVATE).storedSwitch("trackers"),
+        later = { writer.schedule(it, WRITE_DELAY_S, TimeUnit.SECONDS) },
     )
 
     private val mutableSettings = MutableStateFlow(readSettings())
     val settings: StateFlow<TrackerSettings> = mutableSettings.asStateFlow()
 
-    private val mutableCounts = MutableStateFlow(stats.snapshot())
-    val counts: StateFlow<TrackerCounts> = mutableCounts.asStateFlow()
+    /** The counts of the current connection, or of the last one. */
+    val counts: StateFlow<TrackerCounts> get() = counters.session
+
+    val allTime: StateFlow<TrackerCounts> get() = counters.allTime
+
+    /** The user switched the all-time counts on. */
+    val keepingTotals: StateFlow<Boolean> get() = counters.keeping
 
     @Volatile
     private var list: TrackerList? = null
@@ -61,10 +67,12 @@ class TrackerStore private constructor(private val context: Context) {
         putStringSet(BLOCKED, settings.value.blocked - domain)
     }
 
-    fun resetCounts() {
-        stats.reset()
-        changed()
-    }
+    fun setKeepingTotals(on: Boolean) = counters.setKeeping(on)
+
+    fun eraseTotals() = counters.erase()
+
+    /** Saves what was counted a moment ago, as a connection ends. */
+    fun flush() = counters.flush()
 
     /** Slow the first time: call off the main thread. */
     fun listInfo(): TrackerListInfo? = currentList()?.let { TrackerListInfo(it.domainCount, it.version, listFile.exists()) }
@@ -124,6 +132,7 @@ class TrackerStore private constructor(private val context: Context) {
         val owners = ConcurrentHashMap<Int, LookupOwner>()
         // read it now rather than at the first lookup of the connection
         writer.execute { currentList() }
+        val session = counters.newSession()
         return TrackerBlocker(
             settings = { settings.value },
             list = ::currentList,
@@ -136,7 +145,8 @@ class TrackerStore private constructor(private val context: Context) {
                 }
                 uid?.let { owners[it] ?: lookupOwner(it)?.also { found -> owners[uid] = found } }
             },
-            record = { if (stats.record(it)) changed() },
+            record = session::record,
+            onTunnel = session::start,
         )
     }
 
@@ -184,25 +194,6 @@ class TrackerStore private constructor(private val context: Context) {
     )
 
     private fun asset(name: String) = context.assets.open("trackers/$name").use { it.readBytes().decodeToString() }
-
-    private fun changed() {
-        mutableCounts.value = stats.snapshot()
-        // lookups come in bursts: write once for each burst
-        if (writePending.compareAndSet(false, true)) {
-            writer.schedule(::write, WRITE_DELAY_S, TimeUnit.SECONDS)
-        }
-    }
-
-    private fun write() {
-        writePending.set(false)
-        try {
-            val temporary = File(context.filesDir, "tracker-counts.tmp")
-            temporary.writeText(TrackerStats.format(stats.snapshot()))
-            if (!temporary.renameTo(countsFile)) Timber.tag(TAG).w("Cannot save the tracker counts")
-        } catch (e: IOException) {
-            Timber.tag(TAG).w(e, "Cannot save the tracker counts")
-        }
-    }
 
     private fun choose(domain: String, into: String, outOf: String) {
         val name = normalizeDomain(domain) ?: return

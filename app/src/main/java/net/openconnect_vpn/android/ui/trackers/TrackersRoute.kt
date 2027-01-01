@@ -27,13 +27,15 @@ fun TrackersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val store = remember(context) { TrackerStore.get(context) }
     val settings by store.settings.collectAsStateWithLifecycle()
     val counts by store.counts.collectAsStateWithLifecycle()
+    val allTime by store.allTime.collectAsStateWithLifecycle()
+    val keeping by store.keepingTotals.collectAsStateWithLifecycle()
     var labels by remember { mutableStateOf(emptyMap<String, String>()) }
     var list by remember { mutableStateOf<TrackerListInfo?>(null) }
     var update by remember { mutableStateOf<ListUpdate>(ListUpdate.Idle) }
     var privateDns by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    val packages = counts.byApp.keys + counts.recent.map { it.packageName }
+    val packages = counts.byApp.keys + counts.recent.map { it.packageName } + allTime.byApp.keys
     LaunchedEffect(packages) {
         labels = withContext(Dispatchers.IO) { context.packageManager.labels(packages - "") }
     }
@@ -53,7 +55,8 @@ fun TrackersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
             override fun allow(domain: String) = store.allow(domain)
             override fun block(domain: String) = store.block(domain)
             override fun forget(domain: String) = store.forget(domain)
-            override fun resetCounts() = store.resetCounts()
+            override fun keepTotals() = store.setKeepingTotals(true)
+            override fun eraseTotals() = store.eraseTotals()
 
             override fun updateList() {
                 if (update == ListUpdate.Running) return
@@ -69,7 +72,7 @@ fun TrackersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
             }
         }
     }
-    val state = trackersUiState(settings, counts, labels)
+    val state = trackersUiState(settings, counts, labels, allTime, keeping)
         .copy(privateDns = privateDns, list = list, update = update)
     TrackersScreen(state, actions, modifier)
 }

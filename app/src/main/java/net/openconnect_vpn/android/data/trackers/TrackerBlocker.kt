@@ -26,6 +26,8 @@ internal class TrackerBlocker(
     private val owner: (Headers) -> LookupOwner?,
     private val record: (BlockedLookup) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Told when the connection's tunnel is set up. */
+    private val onTunnel: () -> Unit = {},
 ) {
     @Volatile
     private var servers: Set<InetAddress> = emptySet()
@@ -39,6 +41,7 @@ internal class TrackerBlocker(
             DirectDomains.literal(server.trim())?.let(InetAddress::getByAddress)
         }.toSet()
         searchDomains = searchDomain.orEmpty().lowercase().split(' ', ',').filter { it.isNotEmpty() }
+        onTunnel()
     }
 
     /**

@@ -26,8 +26,8 @@ class TrackerStatsTest {
 
         val counts = stats.snapshot()
         assertEquals(counts, TrackerStats.parse(TrackerStats.format(counts)))
-        stats.reset()
-        assertEquals(TrackerCounts(), stats.snapshot())
+        val allTime = TrackerCounts(total = 2, byApp = mapOf("a" to 2L), since = 7)
+        assertEquals(allTime, TrackerStats.parse(TrackerStats.format(allTime)))
     }
 
     @Test
