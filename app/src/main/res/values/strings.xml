@@ -123,6 +123,24 @@
     <string name="traffic_root_uid">Root UID (0)</string>
     <string name="traffic_root_uid_detail">No app package was reported for this traffic.</string>
     <string name="traffic_unknown_app">App UID %1$d</string>
+    <string name="traffic_all_time">All VPN sessions</string>
+    <string name="traffic_shared_apps_total">Shared apps</string>
+    <string name="traffic_unknown_apps">Unknown apps</string>
+    <!-- All-time totals -->
+    <string name="period_session">This session</string>
+    <string name="period_all_time">All time</string>
+    <string name="totals_section">All-time totals</string>
+    <string name="totals_traffic_title">Keep traffic totals</string>
+    <string name="totals_traffic_summary">Saved on this phone: data received and sent through the VPN, per app</string>
+    <string name="totals_since">Since %1$s</string>
+    <string name="totals_off">All-time totals are off. Turn them on to keep counting across VPN sessions. They stay on this phone.</string>
+    <string name="totals_paused">Not counting. These totals were saved earlier.</string>
+    <string name="totals_turn_on">Turn on</string>
+    <string name="totals_empty">Nothing counted yet</string>
+    <string name="totals_erase">Erase all-time totals</string>
+    <string name="totals_erase_title">Erase all-time totals?</string>
+    <string name="totals_erase_confirm">Erase</string>
+    <string name="totals_erase_traffic">The saved traffic totals are removed from this phone. The current VPN session is not affected.</string>
     <string name="downloaded">Downloaded</string>
     <string name="uploaded">Uploaded</string>
 

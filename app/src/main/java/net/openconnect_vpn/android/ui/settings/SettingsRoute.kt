@@ -21,8 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.openconnect_vpn.android.core.DeviceStateReceiver
 import net.openconnect_vpn.android.core.OpenVpnService
+import net.openconnect_vpn.android.data.totals.TrafficTotalsStore
 
 @Composable
 fun SettingsRoute(
@@ -33,6 +35,8 @@ fun SettingsRoute(
     val activity = LocalActivity.current
     val prefs = remember(context) { PreferenceManager.getDefaultSharedPreferences(context) }
     var state by remember { mutableStateOf(read(context, prefs)) }
+    val trafficTotals = remember(context) { TrafficTotalsStore.get(context) }
+    val keepTrafficTotals by trafficTotals.keeping.collectAsStateWithLifecycle()
 
     // the system's notification settings may have changed while we were away
     LifecycleResumeEffect(Unit) {
@@ -50,11 +54,13 @@ fun SettingsRoute(
         }
     }
 
-    val actions = remember(context, prefs, permission, onClose) {
+    val actions = remember(context, prefs, permission, trafficTotals, onClose) {
         val readState = { read(context, prefs) }
         val openNotificationSettings = context::openNotificationSettings
         object : SettingsActions {
             override fun back() = onClose()
+
+            override fun setKeepTrafficTotals(on: Boolean) = trafficTotals.setKeeping(on)
 
             override fun setReconnectOnNetworkChange(on: Boolean) = setForSession("netchangereconnect", on)
 
@@ -90,7 +96,7 @@ fun SettingsRoute(
             }
         }
     }
-    SettingsScreen(state, actions, modifier)
+    SettingsScreen(state.copy(keepTrafficTotals = keepTrafficTotals), actions, modifier)
 }
 
 private fun read(context: Context, prefs: SharedPreferences): SettingsUiState {

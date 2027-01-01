@@ -161,7 +161,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, modifier: Modifier = Mo
                     )
                 }
             }
-            if (state.connected && login == null) {
+            if ((state.connected || state.trafficTotals) && login == null) {
                 SectionCard {
                     NavigationRow(
                         title = stringResource(R.string.traffic_by_app),

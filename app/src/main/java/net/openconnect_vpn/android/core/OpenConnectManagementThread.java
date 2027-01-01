@@ -77,6 +77,7 @@ import net.openconnect_vpn.android.data.TunnelTrafficSnapshot;
 import net.openconnect_vpn.android.data.ServerSession;
 import net.openconnect_vpn.android.data.trackers.TrackerBlocker;
 import net.openconnect_vpn.android.data.trackers.TrackerStore;
+import net.openconnect_vpn.android.data.totals.TrafficTotalsStore;
 
 public class OpenConnectManagementThread implements Runnable, OpenVPNManagement {
 
@@ -362,11 +363,13 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 	public void run() {
 		logStats();
 
+		TrafficTotalsStore.Recorder totals = TrafficTotalsStore.get(mContext).record(traffic);
 		try {
 			if (!runVPN()) {
 				log("VPN terminated with errors");
 			}
 		} finally {
+			totals.finish();
 			traffic.close();
 		}
 		setState(STATE_DISCONNECTED);

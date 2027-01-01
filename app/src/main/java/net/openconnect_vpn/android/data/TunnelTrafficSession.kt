@@ -73,6 +73,10 @@ class TunnelTrafficSession internal constructor(
     private var available = false
     private var closed = false
 
+    /** Told of new packets, on the connection's thread: it must not block or call back into this. */
+    @Volatile
+    var onTraffic: (() -> Unit)? = null
+
     /** The native buffer is valid only during the callback and contains header metadata only. */
     @Synchronized
     fun accept(records: ByteBuffer, count: Int) {
@@ -100,6 +104,7 @@ class TunnelTrafficSession internal constructor(
                 count(flow, length, outgoing, records.get(offset + 7).toInt() != 0, now)
             }
         }
+        if (count > 0) onTraffic?.invoke()
     }
 
     private fun count(flow: TunnelFlow, size: Long, outgoing: Boolean, syn: Boolean, now: Long) {
@@ -168,6 +173,23 @@ class TunnelTrafficSession internal constructor(
         apps.mapValues { it.value.snapshot() }.filterValues { it.total > 0 },
         unattributed.snapshot(),
     )
+
+    /**
+     * [snapshot] without the bytes whose owner is still being looked up. Neither figure can go down from one
+     * call to the next, which lets totals be added up from the differences.
+     */
+    @Synchronized
+    fun settledSnapshot(): TunnelTrafficSnapshot? = snapshot()?.let { all ->
+        var received = all.unattributed.received
+        var sent = all.unattributed.sent
+        flows.values.forEach {
+            if (it.awaitingOwner) {
+                received -= it.bytes.received
+                sent -= it.bytes.sent
+            }
+        }
+        all.copy(unattributed = TunnelBytes(received, sent))
+    }
 
     @Synchronized
     fun close() {
