@@ -23,10 +23,15 @@ It is not an official release, and is not published in any app store.
   went through the VPN can have its address added from the same row. Sites are turned into
   addresses when the VPN connects, so a site that moves, or a browser with its own secure
   DNS, can still go through the VPN. Edits reach a running connection at once.
-- Tracker blocking, off until switched on: while connected, DNS lookups of the trackers on
-  DuckDuckGo's app tracker list are answered locally. It counts them per app, lets you allow
-  or block domains, and updates the list only when asked. It does not remove ads served from
-  the same domain as the content, and browsers with their own secure DNS get past it.
+- Tracker blocking, off until switched on: while connected, DNS lookups of the names on
+  DuckDuckGo's app tracker list, on HaGeZi's much longer Multi Light list, or both, are
+  answered locally. Each list has its own switch. It counts blocked lookups per app, lets you
+  allow or block domains, and updates the lists only when asked. It does not remove ads served
+  from the same domain as the content, apps that came with the phone are left alone, and
+  browsers with their own secure DNS get past it.
+- Traffic by app for the current VPN session. Traffic and blocked lookups can also be added
+  up over all sessions, which is off until switched on in Settings, stays on the phone and can
+  be erased.
 - Server lists: built in, or imported, with a server chosen per profile.
 - Login on the home screen, which password managers can fill.
 - Client certificates, TOTP software tokens and batch mode.

@@ -101,7 +101,7 @@ class TrafficTotalsStore internal constructor(
     /* what running connections counted so far belongs to the time before the change */
     private fun settle() = recorders.forEach { it.collect() }
 
-    private fun add(apps: Map<String, TunnelBytes>, unattributed: TunnelBytes) {
+    internal fun add(apps: Map<String, TunnelBytes>, unattributed: TunnelBytes) {
         if (apps.isEmpty() && unattributed.total == 0L) return
         val before = totals.value
         val after = TrafficTotals(
@@ -126,7 +126,7 @@ class TrafficTotalsStore internal constructor(
             instance ?: create(context.applicationContext).also { instance = it }
         }
 
-        private fun create(context: Context): TrafficTotalsStore {
+        internal fun create(context: Context): TrafficTotalsStore {
             val writer = Executors.newSingleThreadScheduledExecutor { Thread(it, "Traffic totals") }
             val packages = context.packageManager
             return TrafficTotalsStore(

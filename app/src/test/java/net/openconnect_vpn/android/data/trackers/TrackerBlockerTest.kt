@@ -7,11 +7,21 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TrackerBlockerTest {
-    private var settings = TrackerSettings(enabled = true)
+    private var settings = TrackerSettings(duckDuckGo = true)
     private var owner: LookupOwner? = LookupOwner(listOf("com.example.game"), exempt = false)
     private val recorded = mutableListOf<BlockedLookup>()
     private val list = testList()
-    private val blocker = TrackerBlocker({ settings }, { list }, { owner }, recorded::add, clock = { 7 })
+    private val domains = TrackerList.parseDomains(
+        "# Number of entries: 3\nads.example\ncdn.tracker.com\ntracker.com\n",
+        """{"rules": [{"rule": "ads.example", "packageNames": ["com.example.shop"]},
+            {"rule": "cdn.tracker.com", "packageNames": ["com.example.shop"]}]}""",
+        """{"unprotectedApps": [{"packageName": "com.example.browser"}]}""",
+    )
+
+    private fun lists(choices: TrackerSettings) =
+        listOfNotNull(list.takeIf { choices.duckDuckGo }, domains.takeIf { choices.hagezi })
+
+    private val blocker = TrackerBlocker({ settings }, ::lists, { owner }, recorded::add, clock = { 7 })
 
     private fun query(name: String, type: Int = 1) = ip(dns(name, type))
 
@@ -52,7 +62,7 @@ class TrackerBlockerTest {
 
     @Test
     fun nothingHappensWhenOff() {
-        settings = TrackerSettings(enabled = false)
+        settings = TrackerSettings(duckDuckGo = false)
         assertNull(blocker.handle(query("tracker.com"), outgoing = true))
     }
 
@@ -124,5 +134,47 @@ class TrackerBlockerTest {
         for (length in 0 until whole.size) {
             assertNull("$length", blocker.handle(whole.copyOf(length), outgoing = true))
         }
+    }
+
+    @Test
+    fun eitherListBlocksAndEachNeedsItsSwitch() {
+        assertNull(blocker.handle(query("ads.example"), outgoing = true))
+
+        settings = TrackerSettings(hagezi = true)
+        assertNotNull(blocker.handle(query("x.ads.example"), outgoing = true))
+        assertNotNull(blocker.handle(query("tracker.com"), outgoing = true))
+
+        settings = TrackerSettings(duckDuckGo = true, hagezi = true)
+        assertNotNull(blocker.handle(query("ads.example"), outgoing = true))
+
+        settings = TrackerSettings()
+        assertNull(blocker.handle(query("ads.example"), outgoing = true))
+    }
+
+    @Test
+    fun rulesAndExceptionsApplyAcrossLists() {
+        settings = TrackerSettings(duckDuckGo = true, hagezi = true)
+        owner = LookupOwner(listOf("com.example.shop"), exempt = false)
+        // an exception for the app, whichever list has the name
+        assertNull(blocker.handle(query("ads.example"), outgoing = true))
+        assertNull(blocker.handle(query("cdn.tracker.com"), outgoing = true))
+        // DuckDuckGo lets a company's own app through its list, not through the other one
+        owner = LookupOwner(listOf("com.tracker.app"), exempt = false)
+        assertNotNull(blocker.handle(query("tracker.com"), outgoing = true))
+        settings = TrackerSettings(duckDuckGo = true)
+        assertNull(blocker.handle(query("tracker.com"), outgoing = true))
+
+        settings = TrackerSettings(hagezi = true, allowed = setOf("ads.example"))
+        owner = LookupOwner(listOf("com.example.game"), exempt = false)
+        assertNull(blocker.handle(query("ads.example"), outgoing = true))
+    }
+
+    @Test
+    fun theScreenLearnsOfATunnel() {
+        var tunnels = 0
+        TrackerBlocker({ settings }, ::lists, { owner }, recorded::add, onTunnel = { tunnels++ })
+            .setTunnel(listOf(RESOLVER), null)
+
+        assertEquals(1, tunnels)
     }
 }

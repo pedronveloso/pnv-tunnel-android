@@ -70,6 +70,11 @@ internal val libraries = listOf(
         "Copyright Duck Duck Go, Inc. CC BY-NC-SA 4.0; app exception rules Apache License 2.0",
     ),
     Credit(
+        "HaGeZi DNS Blocklists",
+        "https://github.com/hagezi/dns-blocklists",
+        "Copyright HaGeZi. GNU General Public License 3.0",
+    ),
+    Credit(
         "Material Symbols",
         "https://github.com/google/material-design-icons",
         "Copyright Google LLC. Apache License 2.0",

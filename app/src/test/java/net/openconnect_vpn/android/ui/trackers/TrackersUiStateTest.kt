@@ -10,7 +10,7 @@ class TrackersUiStateTest {
     @Test
     fun appsAreNamedAndTheMostBlockedComesFirst() {
         val state = trackersUiState(
-            TrackerSettings(enabled = true, allowed = setOf("allowed.com")),
+            TrackerSettings(duckDuckGo = true, allowed = setOf("allowed.com")),
             TrackerCounts(
                 total = 4,
                 byApp = mapOf("" to 1L, "com.example.game" to 3L),

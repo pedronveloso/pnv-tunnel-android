@@ -135,7 +135,6 @@
     <string name="totals_since">Since %1$s</string>
     <string name="totals_off">All-time totals are off. Turn them on to keep counting across VPN sessions. They stay on this phone.</string>
     <string name="totals_paused">Not counting. These totals were saved earlier.</string>
-    <string name="totals_turn_on">Turn on</string>
     <string name="totals_empty">Nothing counted yet</string>
     <string name="totals_erase">Erase all-time totals</string>
     <string name="totals_erase_title">Erase all-time totals?</string>
@@ -282,7 +281,7 @@
         <item quantity="other">%1$d addresses added, but Direct websites is off.</item>
     </plurals>
     <string name="route_test_added_off">%2$s added for %1$s, but Direct websites is off.</string>
-    <string name="route_test_turn_on">Turn on</string>
+    <string name="turn_on">Turn on</string>
     <string name="route_test_turned_on">Direct websites is on. Test again in a moment.</string>
     <string name="route_test_in_list">%1$s is in your direct list. If it still used the VPN, test again in a moment.</string>
     <string name="route_test_in_list_off">%1$s is in your list, but Direct websites is off.</string>
@@ -333,11 +332,15 @@
     <string name="trackers_always_allowed">Always allowed</string>
     <string name="trackers_always_blocked">Always blocked</string>
     <string name="trackers_domain">Domain</string>
-    <string name="trackers_list">DuckDuckGo app tracker list</string>
-    <string name="trackers_list_domains">Tracker domains: %1$d</string>
+    <string name="trackers_duckduckgo">DuckDuckGo app trackers</string>
+    <string name="trackers_duckduckgo_summary">Trackers built into apps</string>
+    <string name="trackers_hagezi">HaGeZi Multi Light</string>
+    <string name="trackers_hagezi_summary">A much longer list of ads, trackers and telemetry</string>
+    <string name="trackers_lists">Lists</string>
+    <string name="trackers_list_domains">Domains: %1$d</string>
     <string name="trackers_list_bundled">Built into the app, from %1$s</string>
     <string name="trackers_list_downloaded">Downloaded, from %1$s</string>
-    <string name="trackers_update">Update list</string>
+    <string name="trackers_update">Update lists</string>
     <string name="trackers_updating">Updating…</string>
     <string name="trackers_updated">Updated</string>
     <string name="trackers_update_failed">Not updated: %1$s</string>

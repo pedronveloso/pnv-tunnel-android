@@ -82,7 +82,7 @@ internal class TrackerCounters(
         if (pending.getAndSet(false)) file.replaceText(TrackerStats.format(allTime.value))
     }
 
-    private fun addToAllTime(packageName: String) {
+    internal fun addToAllTime(packageName: String) {
         val before = allTime.value
         mutableAllTime.value = TrackerCounts(
             total = before.total + 1,

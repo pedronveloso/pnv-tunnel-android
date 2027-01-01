@@ -5,7 +5,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import net.openconnect_vpn.android.data.trackers.TrackerCounts
-import net.openconnect_vpn.android.data.trackers.TrackerListInfo
+import net.openconnect_vpn.android.data.trackers.TrackerLists
 import net.openconnect_vpn.android.data.trackers.TrackerSettings
 import net.openconnect_vpn.android.data.trackers.domainSuffixes
 
@@ -36,7 +36,8 @@ data class AllTimeBlocksUiState(
 
 @Immutable
 data class TrackersUiState(
-    val enabled: Boolean = false,
+    val duckDuckGo: Boolean = false,
+    val hagezi: Boolean = false,
     /** Lookups are encrypted to a server the user named, so there is nothing to filter. */
     val privateDns: Boolean = false,
     /** Blocked in the current connection, or the last one. */
@@ -47,7 +48,7 @@ data class TrackersUiState(
     val allTime: AllTimeBlocksUiState = AllTimeBlocksUiState(),
     val allowed: ImmutableList<String> = persistentListOf(),
     val blocked: ImmutableList<String> = persistentListOf(),
-    val list: TrackerListInfo? = null,
+    val lists: TrackerLists = TrackerLists(),
     val update: ListUpdate = ListUpdate.Idle,
 )
 
@@ -65,7 +66,8 @@ internal fun trackersUiState(
         .map { AppBlocks(it.key, label(it.key), it.value) }
         .toImmutableList()
     return TrackersUiState(
-        enabled = settings.enabled,
+        duckDuckGo = settings.duckDuckGo,
+        hagezi = settings.hagezi,
         total = counts.total,
         apps = apps(counts.byApp),
         recent = counts.recent

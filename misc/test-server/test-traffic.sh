@@ -47,4 +47,4 @@ unzip -p app/build/outputs/apk/debug/app-debug.apk assets/raw/arm64-v8a/curl-bin
 	-e ocservCertificateSha1 "$fingerprint" \
 	com.pnvdigital.tunnel.test/androidx.test.runner.AndroidJUnitRunner > "$report"
 cat "$report"
-grep -q '^OK (2 tests)' "$report"
+grep -q '^OK (4 tests)' "$report"

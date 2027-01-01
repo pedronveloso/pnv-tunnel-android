@@ -74,7 +74,7 @@ fun AllTimeStatus(
                 stringResource(if (hasData) R.string.totals_paused else R.string.totals_off),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Button(onClick = onTurnOn) { Text(stringResource(R.string.totals_turn_on)) }
+            Button(onClick = onTurnOn) { Text(stringResource(R.string.turn_on)) }
         } else if (!hasData) {
             Text(stringResource(R.string.totals_empty), style = MaterialTheme.typography.titleMedium)
         }

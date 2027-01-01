@@ -22,7 +22,8 @@ class TrackersScreenTest {
 
     private val actions = object : TrackersActions {
         override fun back() = Unit
-        override fun setEnabled(on: Boolean) = Unit
+        override fun setDuckDuckGo(on: Boolean) { calls += "duckduckgo $on" }
+        override fun setHagezi(on: Boolean) { calls += "hagezi $on" }
         override fun allow(domain: String) = Unit
         override fun block(domain: String) = Unit
         override fun forget(domain: String) = Unit
@@ -32,7 +33,7 @@ class TrackersScreenTest {
     }
 
     private val state = TrackersUiState(
-        enabled = true,
+        duckDuckGo = true,
         total = 2,
         apps = persistentListOf(AppBlocks("a", "Session app", 2)),
         allTime = AllTimeBlocksUiState(keeping = true, total = 41, apps = persistentListOf(AppBlocks("b", "Old app", 41))),
@@ -81,5 +82,14 @@ class TrackersScreenTest {
         compose.onNodeWithText("Erase all-time totals").performClick()
         compose.onNodeWithText("Erase").performClick()
         assertEquals(listOf("erase"), calls)
+    }
+
+    @Test
+    fun eachListHasItsOwnSwitch() {
+        open(state)
+        compose.onNodeWithText("HaGeZi Multi Light").performClick()
+        compose.onNodeWithText("DuckDuckGo app trackers").performClick()
+
+        assertEquals(listOf("hagezi true", "duckduckgo false"), calls)
     }
 }
