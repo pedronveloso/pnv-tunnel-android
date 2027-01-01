@@ -33,6 +33,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 import android.content.SharedPreferences;
+import net.openconnect_vpn.android.data.ProfileSettings;
 
 public class VpnProfile implements Comparable<VpnProfile> {
     public static final String INLINE_TAG = "[[INLINE]]";
@@ -47,17 +48,17 @@ public class VpnProfile implements Comparable<VpnProfile> {
     private void loadPrefs(SharedPreferences prefs) {
     	mPrefs = prefs;
 
-    	String uuid = mPrefs.getString("profile_uuid", null);
+    	String uuid = mPrefs.getString(ProfileSettings.UUID, null);
     	if (uuid != null) {
     		mUuid = UUID.fromString(uuid);
     	}
-    	mName = mPrefs.getString("profile_name", null);
+    	mName = mPrefs.getString(ProfileSettings.NAME, null);
     }
 
     public VpnProfile(@NonNull SharedPreferences prefs, @NonNull String uuid, @NonNull String name) {
     	prefs.edit()
-    		.putString("profile_uuid", uuid)
-    		.putString("profile_name", name)
+    		.putString(ProfileSettings.UUID, uuid)
+    		.putString(ProfileSettings.NAME, name)
     		.apply();
     	loadPrefs(prefs);
     }

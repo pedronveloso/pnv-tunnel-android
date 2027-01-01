@@ -6,6 +6,13 @@ import java.io.File
 import java.io.IOException
 import timber.log.Timber
 
+/** The shared preferences holding the switches for the all-time totals. */
+internal object TotalsPrefs {
+    const val NAME = "totals"
+    const val TRAFFIC = "traffic"
+    const val TRACKERS = "trackers"
+}
+
 /** A setting that is on or off, and off until it is set. */
 internal interface StoredSwitch {
     var on: Boolean

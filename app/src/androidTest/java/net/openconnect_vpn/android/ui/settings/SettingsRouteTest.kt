@@ -9,6 +9,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
+import net.openconnect_vpn.android.data.AppSettings
+import net.openconnect_vpn.android.data.totals.TotalsPrefs
 import net.openconnect_vpn.android.data.totals.TrafficTotalsStore
 import net.openconnect_vpn.android.data.trackers.TrackerStore
 import net.openconnect_vpn.android.ui.theme.AppTheme
@@ -22,14 +24,13 @@ class SettingsRouteTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val prefs = PreferenceManager.getDefaultSharedPreferences(
-        ApplicationProvider.getApplicationContext<Context>(),
-    )
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
 
     @Before
     @After
     fun reset() {
-        prefs.edit().remove("screenoff").commit()
+        prefs.edit().remove(AppSettings.PAUSE_ON_SCREEN_OFF).commit()
     }
 
     private fun open() = compose.setContent { AppTheme { SettingsRoute(onClose = {}) } }
@@ -39,14 +40,13 @@ class SettingsRouteTest {
         open()
         compose.onNodeWithText("Pause when asleep").assertIsOff().performClick().assertIsOn()
 
-        assertEquals(true, prefs.getBoolean("screenoff", false))
+        assertEquals(true, prefs.getBoolean(AppSettings.PAUSE_ON_SCREEN_OFF, false))
     }
 
     @Test
     fun totalsAreOffUntilSwitchedOnAndStayOn() {
-        val totals = ApplicationProvider.getApplicationContext<Context>()
-        val traffic = TrafficTotalsStore.get(totals)
-        val trackers = TrackerStore.get(totals)
+        val traffic = TrafficTotalsStore.get(context)
+        val trackers = TrackerStore.get(context)
         traffic.setKeeping(false)
         trackers.setKeepingTotals(false)
         open()
@@ -57,8 +57,9 @@ class SettingsRouteTest {
 
         assertEquals(true, traffic.keeping.value)
         assertEquals(true, trackers.keepingTotals.value)
-        val saved = totals.getSharedPreferences("totals", Context.MODE_PRIVATE)
-        assertEquals(true, saved.getBoolean("traffic", false) && saved.getBoolean("trackers", false))
+        val saved = context.getSharedPreferences(TotalsPrefs.NAME, Context.MODE_PRIVATE)
+        assertEquals(true, saved.getBoolean(TotalsPrefs.TRAFFIC, false))
+        assertEquals(true, saved.getBoolean(TotalsPrefs.TRACKERS, false))
         traffic.setKeeping(false)
         trackers.setKeepingTotals(false)
     }

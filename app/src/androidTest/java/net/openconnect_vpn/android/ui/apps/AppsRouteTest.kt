@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import net.openconnect_vpn.android.core.ProfileManager
+import net.openconnect_vpn.android.data.ProfileSettings
 import net.openconnect_vpn.android.ui.theme.AppTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -44,27 +45,27 @@ class AppsRouteTest {
     fun tickingAnAppOnADefaultProfileSendsItDirect() {
         open { compose.onAllNodesWithTag(APP_ROW_TAG).onFirst().performClick() }
 
-        assertEquals("exclude", prefs.getString("per_app_mode", "all"))
-        assertEquals(1, prefs.getStringSet("per_app_list", emptySet())!!.size)
+        assertEquals("exclude", prefs.getString(ProfileSettings.APP_MODE, "all"))
+        assertEquals(1, prefs.getStringSet(ProfileSettings.APP_LIST, emptySet())!!.size)
     }
 
     @Test
     fun onlyLookingChangesNothing() {
-        prefs.edit().putStringSet("per_app_list", setOf("com.android.chrome")).commit()
+        prefs.edit().putStringSet(ProfileSettings.APP_LIST, setOf("com.android.chrome")).commit()
 
         open {}
 
-        assertEquals("all", prefs.getString("per_app_mode", "all"))
-        assertEquals(setOf("com.android.chrome"), prefs.getStringSet("per_app_list", null))
+        assertEquals("all", prefs.getString(ProfileSettings.APP_MODE, "all"))
+        assertEquals(setOf("com.android.chrome"), prefs.getStringSet(ProfileSettings.APP_LIST, null))
     }
 
     @Test
     fun choosingAModeSavesItAndKeepsTheList() {
-        prefs.edit().putStringSet("per_app_list", setOf("com.android.chrome")).commit()
+        prefs.edit().putStringSet(ProfileSettings.APP_LIST, setOf("com.android.chrome")).commit()
 
         open { compose.onNodeWithText("Only selected apps use the VPN").performClick() }
 
-        assertEquals("include", prefs.getString("per_app_mode", "all"))
-        assertEquals(setOf("com.android.chrome"), prefs.getStringSet("per_app_list", null))
+        assertEquals("include", prefs.getString(ProfileSettings.APP_MODE, "all"))
+        assertEquals(setOf("com.android.chrome"), prefs.getStringSet(ProfileSettings.APP_LIST, null))
     }
 }

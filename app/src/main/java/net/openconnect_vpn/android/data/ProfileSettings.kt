@@ -6,6 +6,7 @@ import androidx.core.content.edit
 /** The keys of a profile's preferences, and what each starts out as. */
 object ProfileSettings {
     const val NAME = "profile_name"
+    const val UUID = "profile_uuid"
     const val PROTOCOL = "vpn_protocol"
     const val SERVER = "server_address"
     const val CA_CERTIFICATE = "ca_certificate"
@@ -27,6 +28,9 @@ object ProfileSettings {
     const val CSD_WRAPPER = "custom_csd_wrapper"
     const val ROUTES = "split_tunnel_mode"
     const val ROUTE_NETWORKS = "split_tunnel_networks"
+    /** Which apps use the VPN, and the ones chosen. */
+    const val APP_MODE = "per_app_mode"
+    const val APP_LIST = "per_app_list"
     const val DIRECT_SITES = "direct_sites"
     const val DIRECT_LIST = "direct_sites_list"
 
@@ -41,6 +45,16 @@ object ProfileSettings {
 
     /** When the addresses were looked up, in milliseconds. */
     const val DIRECT_ADDRESSES_AT = "direct_sites_addresses_at"
+
+    /** Counts of connections. Each also has the time of the first and of the latest, under the key and a suffix. */
+    const val STAT_ATTEMPTS = "attempt"
+    const val STAT_CONNECTS = "connect"
+    const val STAT_CANCELS = "cancel"
+    const val STAT_FIRST_SUFFIX = "_first"
+    const val STAT_LATEST_SUFFIX = "_prev"
+
+    private const val LEGACY_BUNDLED = "direct_sites_bundled"
+    private const val LEGACY_BUNDLED_OFF = "direct_sites_bundled_off"
 
     /** Keys of settings that no longer exist, removed from the profiles that still have them. */
     private val removedKeys = listOf("direct_china_ranges", "direct_sites_resolved")
@@ -86,13 +100,13 @@ object ProfileSettings {
         prefs.edit {
             removedKeys.filter(prefs::contains).forEach(::remove)
             // the starter sites used to be a separate list with its own switches: they are now part of the list
-            if (prefs.contains("direct_sites_bundled")) {
-                val off = DirectDomains.parseHosts(prefs.getString("direct_sites_bundled_off", "").orEmpty())
-                val starters = if (prefs.getBoolean("direct_sites_bundled", true)) DirectSites.starter.filter { it !in off } else emptyList()
+            if (prefs.contains(LEGACY_BUNDLED)) {
+                val off = DirectDomains.parseHosts(prefs.getString(LEGACY_BUNDLED_OFF, "").orEmpty())
+                val starters = if (prefs.getBoolean(LEGACY_BUNDLED, true)) DirectSites.starter.filter { it !in off } else emptyList()
                 val own = DirectDomains.parseHosts(prefs.getString(DIRECT_LIST, "").orEmpty())
                 putString(DIRECT_LIST, DirectDomains.formatHosts((own + starters).distinct()))
-                remove("direct_sites_bundled")
-                remove("direct_sites_bundled_off")
+                remove(LEGACY_BUNDLED)
+                remove(LEGACY_BUNDLED_OFF)
             }
             textDefaults.filterKeys { !prefs.contains(it) }.forEach { (key, value) -> putString(key, value) }
             switchDefaults.filterKeys { !prefs.contains(it) }.forEach { (key, value) -> putBoolean(key, value) }

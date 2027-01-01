@@ -60,6 +60,21 @@ Under `app/src/main/java/net/openconnect_vpn/android/`:
 - `ui/about/Disclosures.kt` credits the libraries; keep it in step with
   `external/Makefile`.
 
+## Preference names and keys
+
+Never write the name of a preference file or a preference key as a string where it
+is used. Declare it once as a constant and use that everywhere, Kotlin, Java and
+tests alike:
+
+- `data/ProfileSettings.kt`: a profile's keys.
+- `data/AppSettings.kt`: the app's own keys, in the default preferences.
+- `data/SignInKeys.kt`: the keys a profile remembers signing in under.
+- Keys that one class alone owns stay constants in it, as in `data/trackers/TrackerStore.kt`;
+  the switches for the all-time totals are `TotalsPrefs` in `data/totals/Saving.kt`.
+
+A key is what is already stored on the phone, so giving it a constant must not change
+its text.
+
 ## Build
 
 minSdk 31, target and compile SDK 37, `arm64-v8a` only, NDK r30, JDK 21.

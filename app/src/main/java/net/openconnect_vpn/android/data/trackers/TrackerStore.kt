@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
 import android.net.ConnectivityManager
 import android.os.Process
+import net.openconnect_vpn.android.data.totals.TotalsPrefs
 import net.openconnect_vpn.android.data.totals.storedSwitch
 import timber.log.Timber
 import androidx.core.content.edit
@@ -32,12 +33,13 @@ data class TrackerLists(val duckDuckGo: TrackerListInfo? = null, val hagezi: Tra
  * and the screen reads them. Everything stays on the device; the lists are only fetched by [update].
  */
 class TrackerStore private constructor(private val context: Context) {
-    private val prefs: SharedPreferences = context.getSharedPreferences("trackers", Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val writer = Executors.newSingleThreadScheduledExecutor { Thread(it, "Tracker counts") }
     private val counters = TrackerCounters(
         file = File(context.noBackupFilesDir, "tracker-totals.tsv"),
         legacyFile = File(context.filesDir, "tracker-counts.tsv"),
-        switch = context.getSharedPreferences("totals", Context.MODE_PRIVATE).storedSwitch("trackers"),
+        switch = context.getSharedPreferences(TotalsPrefs.NAME, Context.MODE_PRIVATE)
+            .storedSwitch(TotalsPrefs.TRACKERS),
         later = { writer.schedule(it, WRITE_DELAY_S, TimeUnit.SECONDS) },
     )
 
@@ -287,6 +289,7 @@ class TrackerStore private constructor(private val context: Context) {
         const val HAGEZI_URL =
             "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/light-onlydomains.txt"
         private const val TAG = "Trackers"
+        private const val PREFS = "trackers"
         // the key from when there was one list
         private const val DUCKDUCKGO = "enabled"
         private const val HAGEZI = "hagezi"

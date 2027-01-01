@@ -29,6 +29,7 @@ package net.openconnect_vpn.android.core;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import net.openconnect_vpn.android.data.AppSettings;
 import net.openconnect_vpn.android.data.ProfileServers;
 import net.openconnect_vpn.android.data.Rates;
 import net.openconnect_vpn.android.data.ServerSession;
@@ -184,7 +185,7 @@ public class OpenVpnService extends VpnService {
 		// Restore service state from disk if available
 		// This gets overwritten if somebody calls startService()
 		mPrefs = PreferenceManager.getDefaultSharedPreferences(getApplicationContext());
-		mUUID = mPrefs.getString("service_mUUID", "");
+		mUUID = mPrefs.getString(AppSettings.LAST_PROFILE, "");
 
 		getSystemService(NotificationManager.class).createNotificationChannel(
 				new NotificationChannel(NOTIFICATION_CHANNEL_ID,
@@ -359,7 +360,7 @@ public class OpenVpnService extends VpnService {
 		if (mUUID == null) {
 			return START_NOT_STICKY;
 		}
-		mPrefs.edit().putString("service_mUUID", mUUID).apply();
+		mPrefs.edit().putString(AppSettings.LAST_PROFILE, mUUID).apply();
 
 		profile = ProfileManager.get(mUUID);
 		if (profile == null) {

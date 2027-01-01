@@ -17,6 +17,7 @@ import net.openconnect_vpn.android.VpnProfile
 import net.openconnect_vpn.android.data.LoginResponder
 import net.openconnect_vpn.android.data.ProfileRepository
 import net.openconnect_vpn.android.data.ProfileServers
+import net.openconnect_vpn.android.data.ProfileSettings
 import net.openconnect_vpn.android.data.Prompt
 import net.openconnect_vpn.android.data.Prompts
 import net.openconnect_vpn.android.data.TunnelBytes
@@ -190,8 +191,8 @@ class VpnTrafficIntegrationTest {
 
         activity.onActivity {
             profile.mPrefs.edit()
-                .putString("per_app_mode", "exclude")
-                .putStringSet("per_app_list", setOf("com.android.settings"))
+                .putString(ProfileSettings.APP_MODE, "exclude")
+                .putStringSet(ProfileSettings.APP_LIST, setOf("com.android.settings"))
                 .apply()
             service.applyAppFilter()
         }

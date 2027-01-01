@@ -135,7 +135,8 @@ class TrafficTotalsStore internal constructor(
             val packages = context.packageManager
             return TrafficTotalsStore(
                 file = File(context.noBackupFilesDir, "traffic-totals.tsv"),
-                switch = context.getSharedPreferences("totals", Context.MODE_PRIVATE).storedSwitch("traffic"),
+                switch = context.getSharedPreferences(TotalsPrefs.NAME, Context.MODE_PRIVATE)
+                    .storedSwitch(TotalsPrefs.TRAFFIC),
                 appKey = { uid ->
                     val names = packages.getPackagesForUid(uid)?.sorted().orEmpty()
                     when {

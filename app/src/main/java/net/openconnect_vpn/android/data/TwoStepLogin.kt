@@ -38,14 +38,14 @@ class TwoStepLogin {
          */
         @JvmStatic
         fun savedPasswordKey(prefs: Map<String, *>): String? = prefs.keys
-            .filter { it.startsWith("FORMDATA-") && it.endsWith(SAVE_FLAG) }
+            .filter { it.startsWith(SignInKeys.FORM_PREFIX) && it.endsWith(SAVE_FLAG) }
             .mapNotNull { flag ->
                 val prefix = flag.removeSuffix(SAVE_FLAG)
                 prefs.keys.singleOrNull { it.startsWith(prefix) && it != flag }
             }
             .singleOrNull()
 
-        private const val SAVE_FLAG = "savePass"
+        private const val SAVE_FLAG = SignInKeys.SAVE_PASSWORD
 
         /** A first step: the username and nothing else to type. */
         fun asksOnlyForUsername(form: AuthForm): Boolean {

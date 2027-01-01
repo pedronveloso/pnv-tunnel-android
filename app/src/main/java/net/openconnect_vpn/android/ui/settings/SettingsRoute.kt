@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.openconnect_vpn.android.core.DeviceStateReceiver
 import net.openconnect_vpn.android.core.OpenVpnService
+import net.openconnect_vpn.android.data.AppSettings
 import net.openconnect_vpn.android.data.totals.TrafficTotalsStore
 import net.openconnect_vpn.android.data.trackers.TrackerStore
 
@@ -67,11 +68,11 @@ fun SettingsRoute(
 
             override fun setKeepTrackerTotals(on: Boolean) = trackers.setKeepingTotals(on)
 
-            override fun setReconnectOnNetworkChange(on: Boolean) = setForSession("netchangereconnect", on)
+            override fun setReconnectOnNetworkChange(on: Boolean) = setForSession(AppSettings.RECONNECT_ON_NETWORK_CHANGE, on)
 
-            override fun setPauseWhenScreenOff(on: Boolean) = setForSession("screenoff", on)
+            override fun setPauseWhenScreenOff(on: Boolean) = setForSession(AppSettings.PAUSE_ON_SCREEN_OFF, on)
 
-            override fun setVerboseLog(on: Boolean) = setForSession("trace_log", on)
+            override fun setVerboseLog(on: Boolean) = setForSession(AppSettings.VERBOSE_LOG, on)
 
             override fun setStatusNotification(on: Boolean) {
                 prefs.edit { putBoolean(OpenVpnService.PREF_STATUS_NOTIFICATION, on) }
@@ -108,12 +109,12 @@ fun SettingsRoute(
 private fun read(context: Context, prefs: SharedPreferences): SettingsUiState {
     val defaults = SettingsUiState()
     return SettingsUiState(
-        reconnectOnNetworkChange = prefs.getBoolean("netchangereconnect", defaults.reconnectOnNetworkChange),
-        pauseWhenScreenOff = prefs.getBoolean("screenoff", defaults.pauseWhenScreenOff),
+        reconnectOnNetworkChange = prefs.getBoolean(AppSettings.RECONNECT_ON_NETWORK_CHANGE, defaults.reconnectOnNetworkChange),
+        pauseWhenScreenOff = prefs.getBoolean(AppSettings.PAUSE_ON_SCREEN_OFF, defaults.pauseWhenScreenOff),
         statusNotification = prefs.getBoolean(OpenVpnService.PREF_STATUS_NOTIFICATION, defaults.statusNotification),
         notificationsBlocked =
         !context.getSystemService(NotificationManager::class.java).areNotificationsEnabled(),
-        verboseLog = prefs.getBoolean("trace_log", defaults.verboseLog),
+        verboseLog = prefs.getBoolean(AppSettings.VERBOSE_LOG, defaults.verboseLog),
     )
 }
 

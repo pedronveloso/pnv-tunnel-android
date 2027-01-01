@@ -59,22 +59,22 @@ class TwoStepLoginTest {
     @Test
     fun findsThePasswordAnEarlierVersionSaved() {
         val prefs = mapOf(
-            "FORMDATA-aaa-u1" to "jane",
-            "FORMDATA-bbb-p1" to "secret",
-            "FORMDATA-bbb-savePass" to "true",
-            "profile_name" to "Work",
+            "${SignInKeys.FORM_PREFIX}aaa-u1" to "jane",
+            "${SignInKeys.FORM_PREFIX}bbb-p1" to "secret",
+            "${SignInKeys.FORM_PREFIX}bbb-${SignInKeys.SAVE_PASSWORD}" to "true",
+            ProfileSettings.NAME to "Work",
         )
 
-        assertEquals("FORMDATA-bbb-p1", TwoStepLogin.savedPasswordKey(prefs))
+        assertEquals("${SignInKeys.FORM_PREFIX}bbb-p1", TwoStepLogin.savedPasswordKey(prefs))
     }
 
     @Test
     fun doesNotGuessBetweenTwoSavedForms() {
         val prefs = mapOf(
-            "FORMDATA-bbb-p1" to "secret",
-            "FORMDATA-bbb-savePass" to "true",
-            "FORMDATA-ccc-p2" to "123456",
-            "FORMDATA-ccc-savePass" to "true",
+            "${SignInKeys.FORM_PREFIX}bbb-p1" to "secret",
+            "${SignInKeys.FORM_PREFIX}bbb-${SignInKeys.SAVE_PASSWORD}" to "true",
+            "${SignInKeys.FORM_PREFIX}ccc-p2" to "123456",
+            "${SignInKeys.FORM_PREFIX}ccc-${SignInKeys.SAVE_PASSWORD}" to "true",
         )
 
         assertNull(TwoStepLogin.savedPasswordKey(prefs))
