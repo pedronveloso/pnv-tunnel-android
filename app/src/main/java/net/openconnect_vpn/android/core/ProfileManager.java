@@ -37,6 +37,8 @@ import java.util.Locale;
 import java.util.UUID;
 
 import net.openconnect_vpn.android.VpnProfile;
+import net.openconnect_vpn.android.data.AppSettings;
+import net.openconnect_vpn.android.data.ProfileSettings;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -51,15 +53,13 @@ public class ProfileManager {
 
 	@NonNull
 	public static String fileSelectKeys[] =
-		{ "ca_certificate", "user_certificate", "private_key", "custom_csd_wrapper" };
+		{ ProfileSettings.CA_CERTIFICATE, ProfileSettings.USER_CERTIFICATE, ProfileSettings.PRIVATE_KEY, ProfileSettings.CSD_WRAPPER };
 
 	private static final String PROFILE_PFX = "profile-";
 	private static HashMap<String,VpnProfile> mProfiles;
 
 	private static Application mContext;
 	private static SharedPreferences mAppPrefs;
-
-	private static final String ON_BOOT_PROFILE = "onBootProfile";
 
 	private static VpnProfile mLastConnectedVpn=null;
 
@@ -185,7 +185,7 @@ public class ProfileManager {
 		SharedPreferences p = mContext.getSharedPreferences(getPrefsName(uuid), Activity.MODE_PRIVATE);
 		/* commit, not apply: init() finds profiles by listing the preference files,
 		 * so this one has to exist before anything reads the list again */
-		p.edit().putString("server_address", hostname).commit();
+		p.edit().putString(ProfileSettings.SERVER, hostname).commit();
 
 		VpnProfile profile = new VpnProfile(p, uuid, profName);
 		mProfiles.put(uuid, profile);
@@ -280,14 +280,14 @@ public class ProfileManager {
 	public synchronized static void setConnectedVpnProfileDisconnected() {
 		mLastConnectedVpn = null;
 		mAppPrefs.edit()
-			.remove(ON_BOOT_PROFILE)
+			.remove(AppSettings.BOOT_PROFILE)
 			.apply();
 	}
 
 	public synchronized static void setConnectedVpnProfile(@NonNull VpnProfile connectedProfile) {
 		mLastConnectedVpn = connectedProfile;
 		mAppPrefs.edit()
-			.putString(ON_BOOT_PROFILE, connectedProfile.getUUIDString())
+			.putString(AppSettings.BOOT_PROFILE, connectedProfile.getUUIDString())
 			.apply();
 	}
 

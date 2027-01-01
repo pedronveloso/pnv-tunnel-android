@@ -55,7 +55,7 @@ class VpnRepository {
         val stats = service.stats
         val rates = meter.rates(stats, SystemClock.elapsedRealtime())
         val lastUuid = PreferenceManager.getDefaultSharedPreferences(activity)
-            .getString("service_mUUID", null)
+            .getString(AppSettings.LAST_PROFILE, null)
         val ip = service.ipInfo
         return VpnSnapshot(
             state = service.connectionState,

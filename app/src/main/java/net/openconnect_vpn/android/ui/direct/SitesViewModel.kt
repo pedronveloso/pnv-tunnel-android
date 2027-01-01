@@ -64,8 +64,8 @@ class SitesViewModel(application: Application, private val uuid: String) : Andro
 
     private fun appIsDirect(): Boolean {
         val own = getApplication<Application>().packageName
-        return prefs.getString("per_app_mode", "all") == "exclude" &&
-            own in prefs.getStringSet("per_app_list", emptySet()).orEmpty()
+        return prefs.getString(ProfileSettings.APP_MODE, "all") == "exclude" &&
+            own in prefs.getStringSet(ProfileSettings.APP_LIST, emptySet()).orEmpty()
     }
 
     /** What is stored, over what is only on the screen. */

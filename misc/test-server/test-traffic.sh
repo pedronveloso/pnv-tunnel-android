@@ -34,6 +34,10 @@ sdk=$("$adb_bin" -s "$serial" shell getprop ro.build.version.sdk | tr -d '\r')
 if [ "$sdk" -ge 33 ]; then
 	"$adb_bin" -s "$serial" shell pm grant com.pnvdigital.tunnel android.permission.POST_NOTIFICATIONS
 fi
+# the app asks for this when connecting, which the tests skip; without it the test server is out of reach
+if [ "$sdk" -ge 37 ]; then
+	"$adb_bin" -s "$serial" shell pm grant com.pnvdigital.tunnel android.permission.ACCESS_LOCAL_NETWORK
+fi
 "$adb_bin" -s "$serial" shell cmd appops set com.pnvdigital.tunnel ACTIVATE_VPN allow
 
 report=$(mktemp)
@@ -47,4 +51,4 @@ unzip -p app/build/outputs/apk/debug/app-debug.apk assets/raw/arm64-v8a/curl-bin
 	-e ocservCertificateSha1 "$fingerprint" \
 	com.pnvdigital.tunnel.test/androidx.test.runner.AndroidJUnitRunner > "$report"
 cat "$report"
-grep -q '^OK (2 tests)' "$report"
+grep -q '^OK (4 tests)' "$report"

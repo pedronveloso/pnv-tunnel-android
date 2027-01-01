@@ -5,12 +5,16 @@ import net.openconnect_vpn.android.data.DirectDomains
 
 /** The user's own choices. */
 data class TrackerSettings(
-    val enabled: Boolean = false,
+    val duckDuckGo: Boolean = false,
     /** Domains never blocked, with their subdomains. */
     val allowed: Set<String> = emptySet(),
     /** Domains blocked for every app, with their subdomains. */
     val blocked: Set<String> = emptySet(),
-)
+    val hagezi: Boolean = false,
+) {
+    /** Blocking runs while either list is on. */
+    val enabled: Boolean get() = duckDuckGo || hagezi
+}
 
 /** The apps behind a lookup. [exempt] for this app and for what came with the system. */
 internal data class LookupOwner(val packages: List<String>, val exempt: Boolean)
@@ -21,11 +25,14 @@ internal data class LookupOwner(val packages: List<String>, val exempt: Boolean)
  */
 internal class TrackerBlocker(
     private val settings: () -> TrackerSettings,
-    private val list: () -> TrackerList?,
+    /** The lists switched on. A name is blocked if any of them has it. */
+    private val lists: (TrackerSettings) -> List<TrackerList>,
     /** Null when Android cannot say who asked. */
     private val owner: (Headers) -> LookupOwner?,
     private val record: (BlockedLookup) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Told when the connection's tunnel is set up. */
+    private val onTunnel: () -> Unit = {},
 ) {
     @Volatile
     private var servers: Set<InetAddress> = emptySet()
@@ -39,6 +46,7 @@ internal class TrackerBlocker(
             DirectDomains.literal(server.trim())?.let(InetAddress::getByAddress)
         }.toSet()
         searchDomains = searchDomain.orEmpty().lowercase().split(' ', ',').filter { it.isNotEmpty() }
+        onTunnel()
     }
 
     /**
@@ -62,12 +70,12 @@ internal class TrackerBlocker(
         if (isWorkName(name) || domainSuffixes(name).any(choices.allowed::contains)) return null
 
         val userBlocked = domainSuffixes(name).any(choices.blocked::contains)
-        val tracker = if (userBlocked) null else list()?.takeIf { it.isTracker(name) }
-        if (!userBlocked && tracker == null) return null
+        val listing = if (userBlocked) emptyList() else lists(choices).filter { it.isTracker(name) }
+        if (!userBlocked && listing.isEmpty()) return null
 
         val app = owner(question.headers)
-        // the rules against breakage are for the list: what the user blocks is blocked for every app
-        if (!userBlocked && app != null && (app.exempt || tracker?.allows(name, app.packages) == true)) return null
+        // the rules against breakage are for the lists: what the user blocks is blocked for every app
+        if (!userBlocked && app != null && (app.exempt || listing.all { it.allows(name, app.packages) })) return null
         record(BlockedLookup(clock(), app?.packages?.firstOrNull().orEmpty(), name))
         return DnsPackets.blockedReply(packet, question)
     }
@@ -77,7 +85,7 @@ internal class TrackerBlocker(
         val question = DnsPackets.response(packet) ?: return null
         val name = question.name
         if (isWorkName(name) || domainSuffixes(name).any(choices.allowed::contains)) return null
-        if (list()?.isTracker(name) != true) return null
+        if (lists(choices).none { it.isTracker(name) }) return null
         return DnsPackets.withoutCaching(packet, question)
     }
 

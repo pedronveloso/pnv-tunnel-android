@@ -35,9 +35,11 @@ import net.openconnect_vpn.android.core.UserDialog;
 import net.openconnect_vpn.android.data.LoginField;
 import net.openconnect_vpn.android.data.LoginResponder;
 import net.openconnect_vpn.android.data.LoginSelect;
+import net.openconnect_vpn.android.data.ProfileSettings;
 import net.openconnect_vpn.android.data.Prompt;
 import net.openconnect_vpn.android.data.Prompts;
 import net.openconnect_vpn.android.data.ServerSession;
+import net.openconnect_vpn.android.data.SignInKeys;
 import net.openconnect_vpn.android.data.TwoStepLogin;
 
 import org.infradead.libopenconnect.LibOpenConnect;
@@ -57,8 +59,6 @@ public class AuthFormHandler extends UserDialog implements LoginResponder {
 
 	/* the field added to a username-only form, for the password asked next */
 	private static final String HELD_FIELD = "held-password";
-	/* the preference key the server's password form saves under */
-	private static final String PASSWORD_KEY_PREF = "password_field";
 
 	private LibOpenConnect.AuthForm mForm;
 	private final TwoStepLogin mTwoStep;
@@ -88,9 +88,9 @@ public class AuthFormHandler extends UserDialog implements LoginResponder {
 		mServer = server;
 		mAuthgroupSet = authgroupSet;
 		formPfx = getFormPrefix(mForm);
-		noSave = getBooleanPref("disable_username_caching");
+		noSave = getBooleanPref(ProfileSettings.NO_USERNAME_CACHE);
 
-		String s = getStringPref("batch_mode");
+		String s = getStringPref(ProfileSettings.BATCH_MODE);
 		if (s.equals("empty_only")) {
 			batchMode = BATCH_MODE_EMPTY_ONLY;
 		} else if (s.equals("enabled")) {
@@ -169,7 +169,7 @@ public class AuthFormHandler extends UserDialog implements LoginResponder {
 		for (LibOpenConnect.FormOpt opt : form.opts) {
 			in.append(getOptDigest(opt));
 		}
-		return "FORMDATA-" + digest(in.toString()) + "-";
+		return SignInKeys.FORM_PREFIX + digest(in.toString()) + "-";
 	}
 
 	private static boolean isIgnored(LibOpenConnect.FormOpt opt) {
@@ -177,7 +177,7 @@ public class AuthFormHandler extends UserDialog implements LoginResponder {
 	}
 
 	private boolean savePasswordPref(String prefix) {
-		return !getStringPref(prefix + "savePass").equals("false");
+		return !getStringPref(prefix + SignInKeys.SAVE_PASSWORD).equals("false");
 	}
 
 	private void saveAndStore() {
@@ -210,7 +210,7 @@ public class AuthFormHandler extends UserDialog implements LoginResponder {
 				if (!noSave) {
 					setStringPref(formPfx + getOptDigest(opt), s);
 					if ("group_list".equals(opt.name)) {
-						setStringPref("authgroup", s);
+						setStringPref(SignInKeys.AUTH_GROUP, s);
 					}
 				}
 				opt.value = s;
@@ -221,10 +221,10 @@ public class AuthFormHandler extends UserDialog implements LoginResponder {
 
 	private void storePassword(LibOpenConnect.FormOpt opt, String password, boolean save) {
 		setStringPref(formPfx + getOptDigest(opt), save ? password : "");
-		setStringPref(formPfx + "savePass", save ? "true" : "false");
+		setStringPref(formPfx + SignInKeys.SAVE_PASSWORD, save ? "true" : "false");
 		if (TwoStepLogin.Companion.asksOnlyForPassword(mForm)) {
-			setStringPref(PASSWORD_KEY_PREF, formPfx + getOptDigest(opt));
-			setStringPref(PASSWORD_KEY_PREF + "_save", formPfx);
+			setStringPref(SignInKeys.PASSWORD_FIELD, formPfx + getOptDigest(opt));
+			setStringPref(SignInKeys.PASSWORD_FORM, formPfx);
 		}
 	}
 
@@ -253,7 +253,7 @@ public class AuthFormHandler extends UserDialog implements LoginResponder {
 			return false;
 		}
 
-		String authgroup = getStringPref("authgroup");
+		String authgroup = getStringPref(SignInKeys.AUTH_GROUP);
 		if (authgroup.equals("")) {
 			return false;
 		}
@@ -354,8 +354,8 @@ public class AuthFormHandler extends UserDialog implements LoginResponder {
 			if (mHeld == null) {
 				mHeld = "";
 				if (!noSave) {
-					String key = getStringPref(PASSWORD_KEY_PREF);
-					String prefix = getStringPref(PASSWORD_KEY_PREF + "_save");
+					String key = getStringPref(SignInKeys.PASSWORD_FIELD);
+					String prefix = getStringPref(SignInKeys.PASSWORD_FORM);
 					if (key.equals("")) {
 						key = TwoStepLogin.savedPasswordKey(mServer.signInPreferences(mPrefs));
 						if (key != null) {
@@ -422,7 +422,7 @@ public class AuthFormHandler extends UserDialog implements LoginResponder {
 		if (mHeld != null) {
 			fields.add(new LoginField(HELD_FIELD, "", mHeld, true, false, "password"));
 		}
-		return new Prompt.Login(getStringPref("profile_name"), fields, selects, mSavePassword,
+		return new Prompt.Login(getStringPref(ProfileSettings.NAME), fields, selects, mSavePassword,
 				trimmed(mForm.banner),
 				/* the message asking for the username alone would be wrong here */
 				mHeld != null ? null : trimmed(mForm.message), trimmed(mForm.error), this);

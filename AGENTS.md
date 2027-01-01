@@ -52,11 +52,28 @@ Under `app/src/main/java/net/openconnect_vpn/android/`:
 - `data/ProfileSettings.kt`: the preference keys of a profile and their defaults.
   A new profile must have them stored, as the connection reads a missing switch
   as off.
+- `data/totals/`: the all-time traffic totals. They and `data/trackers/TrackerCounters.kt`
+  write nothing while their switch is off.
 - `data/trackers/`: tracker blocking. `external/tunnel-traffic.patch` hands the DNS
   packets of the tunnel to `TrackerBlocker`; the list and its rules are in
   `app/src/main/assets/trackers/` (see the `NOTICE.md` there for their licences).
 - `ui/about/Disclosures.kt` credits the libraries; keep it in step with
   `external/Makefile`.
+
+## Preference names and keys
+
+Never write the name of a preference file or a preference key as a string where it
+is used. Declare it once as a constant and use that everywhere, Kotlin, Java and
+tests alike:
+
+- `data/ProfileSettings.kt`: a profile's keys.
+- `data/AppSettings.kt`: the app's own keys, in the default preferences.
+- `data/SignInKeys.kt`: the keys a profile remembers signing in under.
+- Keys that one class alone owns stay constants in it, as in `data/trackers/TrackerStore.kt`;
+  the switches for the all-time totals are `TotalsPrefs` in `data/totals/Saving.kt`.
+
+A key is what is already stored on the phone, so giving it a constant must not change
+its text.
 
 ## Build
 
@@ -107,8 +124,8 @@ shows how the real Cisco server behaves.
 
 ## Behaviour to preserve
 
-- Tracker blocking fetches nothing by itself: the list is updated only from the
-  button, and the bundled one works offline. Names under the VPN's search domain
+- Tracker blocking fetches nothing by itself: the lists are updated only from the
+  button, and the bundled ones work offline. Names under the VPN's search domain
   are never blocked.
 - The login form keeps its fields while the app is in the background. Password
   managers fill the fields they saw before opening their own window.

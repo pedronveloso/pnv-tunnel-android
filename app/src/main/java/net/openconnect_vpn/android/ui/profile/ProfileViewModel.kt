@@ -44,8 +44,8 @@ class ProfileViewModel(application: Application, private val uuid: String) : And
             text = ProfileSettings.textDefaults.keys.associateWith { all[it] as? String ?: "" } +
                 (ProfileSettings.NAME to (all[ProfileSettings.NAME] as? String).orEmpty()),
             switches = all.entries.mapNotNull { (key, value) -> (value as? Boolean)?.let { key to it } }.toMap(),
-            appMode = all["per_app_mode"] as? String ?: "all",
-            appCount = (all["per_app_list"] as? Set<*>)?.size ?: 0,
+            appMode = all[ProfileSettings.APP_MODE] as? String ?: "all",
+            appCount = (all[ProfileSettings.APP_LIST] as? Set<*>)?.size ?: 0,
             server = ProfileServers.read(profile.mPrefs),
         )
     }

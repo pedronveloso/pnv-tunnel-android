@@ -34,6 +34,7 @@ import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.net.NetworkInfo.State;
 import timber.log.Timber;
+import net.openconnect_vpn.android.data.AppSettings;
 
 public class DeviceStateReceiver extends BroadcastReceiver {
 
@@ -61,8 +62,8 @@ public class DeviceStateReceiver extends BroadcastReceiver {
     }
 
     private void readPrefs() {
-        mPauseOnScreenOff = mPrefs.getBoolean("screenoff", false);
-        mNetchangeReconnect = mPrefs.getBoolean("netchangereconnect", true);
+        mPauseOnScreenOff = mPrefs.getBoolean(AppSettings.PAUSE_ON_SCREEN_OFF, false);
+        mNetchangeReconnect = mPrefs.getBoolean(AppSettings.RECONNECT_ON_NETWORK_CHANGE, true);
     }
 
     private void updatePauseState() {

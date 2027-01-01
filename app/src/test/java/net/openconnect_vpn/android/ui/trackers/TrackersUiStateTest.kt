@@ -10,7 +10,7 @@ class TrackersUiStateTest {
     @Test
     fun appsAreNamedAndTheMostBlockedComesFirst() {
         val state = trackersUiState(
-            TrackerSettings(enabled = true, allowed = setOf("allowed.com")),
+            TrackerSettings(duckDuckGo = true, allowed = setOf("allowed.com")),
             TrackerCounts(
                 total = 4,
                 byApp = mapOf("" to 1L, "com.example.game" to 3L),
@@ -25,5 +25,21 @@ class TrackersUiStateTest {
         assertEquals(listOf("Game", null), state.apps.map { it.label })
         // a name allowed since it was blocked has nothing left to offer
         assertEquals(listOf("tracker.com"), state.recent.map { it.domain })
+    }
+
+    @Test
+    fun allTimeCountsAreNamedAndSorted() {
+        val state = trackersUiState(
+            TrackerSettings(),
+            TrackerCounts(),
+            mapOf("b" to "B"),
+            allTime = TrackerCounts(total = 3, byApp = mapOf("a" to 1L, "b" to 2L), since = 5),
+            keeping = true,
+        )
+
+        assertEquals(0, state.total)
+        assertEquals(listOf("B", "a"), state.allTime.apps.map { it.label })
+        assertEquals(3, state.allTime.total)
+        assertEquals(5, state.allTime.since)
     }
 }

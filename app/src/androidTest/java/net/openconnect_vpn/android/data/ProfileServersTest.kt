@@ -72,13 +72,13 @@ class ProfileServersTest {
         val profile = ProfileManager.create(original)
         val prefs = profile.mPrefs
         try {
-            val keys = listOf("FORMDATA-password", "FORMDATA-password-savePass", "ACCEPTED-CERT-pin",
-                "authgroup", "password_field", "password_field_save")
+            val keys = listOf("${SignInKeys.FORM_PREFIX}password", "${SignInKeys.FORM_PREFIX}password-${SignInKeys.SAVE_PASSWORD}", "${SignInKeys.CERTIFICATE_PREFIX}pin",
+                SignInKeys.AUTH_GROUP, SignInKeys.PASSWORD_FIELD, SignInKeys.PASSWORD_FORM)
             val included = setOf("test.example.app")
             prefs.edit {
                 keys.forEach { putString(it, "original") }
-                putString("per_app_mode", "include")
-                putStringSet("per_app_list", included)
+                putString(ProfileSettings.APP_MODE, "include")
+                putStringSet(ProfileSettings.APP_LIST, included)
             }
             val active = ProfileServers.session(prefs)
             for (address in listOf("vpn.example.com:9443/staff", "vpn.example.com:8443/admin")) {
@@ -94,8 +94,8 @@ class ProfileServersTest {
             }
             assertEquals(original, active.address)
             assertEquals("", active.location)
-            assertEquals("include", prefs.getString("per_app_mode", null))
-            assertEquals(included, prefs.getStringSet("per_app_list", null))
+            assertEquals("include", prefs.getString(ProfileSettings.APP_MODE, null))
+            assertEquals(included, prefs.getStringSet(ProfileSettings.APP_LIST, null))
             ProfileServers.save(prefs, ProfileServer(Server("https://VPN.EXAMPLE.COM:8443/staff")))
             val returned = ProfileServers.session(prefs)
             keys.forEach { assertEquals("original", prefs.getString(returned.key(it), null)) }

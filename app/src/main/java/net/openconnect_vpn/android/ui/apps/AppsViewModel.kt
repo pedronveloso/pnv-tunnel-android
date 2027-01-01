@@ -19,6 +19,7 @@ import net.openconnect_vpn.android.core.ProfileManager
 import net.openconnect_vpn.android.core.VPNConnector
 import net.openconnect_vpn.android.data.AppListFile
 import net.openconnect_vpn.android.data.InstalledApps
+import net.openconnect_vpn.android.data.ProfileSettings
 import java.io.IOException
 import java.io.InputStream
 
@@ -53,8 +54,8 @@ class AppsViewModel(
     }
 
     private fun load(live: Boolean): AppsUiState {
-        val mode = SplitMode.of(prefs.getString(PREF_MODE, null))
-        val stored = prefs.getStringSet(PREF_LIST, null)?.toSet().orEmpty()
+        val mode = SplitMode.of(prefs.getString(ProfileSettings.APP_MODE, null))
+        val stored = prefs.getStringSet(ProfileSettings.APP_LIST, null)?.toSet().orEmpty()
         return AppsUiState(
             mode = mode,
             stored = stored,
@@ -74,8 +75,8 @@ class AppsViewModel(
     private fun save() {
         val current = mutableState.value
         prefs.edit {
-            putString(PREF_MODE, current.mode.pref)
-            putStringSet(PREF_LIST, current.stored)
+            putString(ProfileSettings.APP_MODE, current.mode.pref)
+            putStringSet(ProfileSettings.APP_LIST, current.stored)
         }
     }
 
@@ -200,8 +201,6 @@ class AppsViewModel(
 
     private companion object {
         const val TAG = "OpenConnect"
-        const val PREF_MODE = "per_app_mode"
-        const val PREF_LIST = "per_app_list"
         const val MAX_FILE_BYTES = 1 shl 20
     }
 }

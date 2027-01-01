@@ -17,6 +17,8 @@ data class HomeUiState(
     /** False only when nothing is connected or connecting. */
     val busy: Boolean = false,
     val prompt: Prompt? = null,
+    /** Traffic totals are kept or saved, so there is something to see while disconnected. */
+    val trafficTotals: Boolean = false,
 ) {
     val current: Profile?
         get() = profiles.firstOrNull { it.uuid == currentUuid }

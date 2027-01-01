@@ -17,18 +17,22 @@ import net.openconnect_vpn.android.VpnProfile
 import net.openconnect_vpn.android.data.LoginResponder
 import net.openconnect_vpn.android.data.ProfileRepository
 import net.openconnect_vpn.android.data.ProfileServers
+import net.openconnect_vpn.android.data.ProfileSettings
 import net.openconnect_vpn.android.data.Prompt
 import net.openconnect_vpn.android.data.Prompts
 import net.openconnect_vpn.android.data.TunnelBytes
 import net.openconnect_vpn.android.data.TunnelTrafficSnapshot
+import net.openconnect_vpn.android.data.totals.TrafficTotalsStore
 import org.infradead.libopenconnect.LibOpenConnect.VPNStats
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.File
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
@@ -37,6 +41,7 @@ class VpnTrafficIntegrationTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val repository = ProfileRepository()
     private val profiles = mutableListOf<VpnProfile>()
+    private val totals = TrafficTotalsStore.get(context)
     private val binding = LinkedBlockingQueue<OpenVpnService>()
     private lateinit var activity: ActivityScenario<MainActivity>
     private lateinit var service: OpenVpnService
@@ -88,6 +93,8 @@ class VpnTrafficIntegrationTest {
             if (bound) context.unbindService(connection)
             if (::activity.isInitialized) activity.close()
             profiles.forEach { repository.delete(it.uuidString) }
+            totals.setKeeping(false)
+            totals.erase()
         }
     }
 
@@ -133,6 +140,46 @@ class VpnTrafficIntegrationTest {
     }
 
     @Test
+    fun allTimeTotalsSpanConnectionsAndTheSessionHoldsOnlyTheLast() {
+        totals.erase()
+        totals.setKeeping(true)
+        val profile = profile()
+        repeat(2) { connection ->
+            start(profile)
+            submitCredentials(PASSWORD)
+            connectedTraffic()
+            val session = transferAndWait()
+            assertTrue("This session holds one download", session.received < 2 * FIXTURE_SIZE)
+            disconnect()
+            waitFor("the totals of connection ${connection + 1}") {
+                Unit.takeIf { shellTotals().received >= (connection + 1) * FIXTURE_SIZE }
+            }
+        }
+    }
+
+    @Test
+    fun nothingIsWrittenWhileOffAndErasingWhileConnectedStartsOver() {
+        totals.setKeeping(false)
+        totals.erase()
+        val file = File(context.noBackupFilesDir, "traffic-totals.tsv")
+        start(profile())
+        submitCredentials(PASSWORD)
+        connectedTraffic()
+        val first = transferAndWait()
+        assertFalse(file.exists())
+        assertTrue(totals.totals.value.isEmpty)
+
+        totals.setKeeping(true)
+        transferAndWait(first)
+        waitFor("saved totals") { Unit.takeIf { file.exists() && shellTotals().received >= FIXTURE_SIZE } }
+        totals.erase()
+        assertFalse(file.exists())
+
+        disconnect()
+        assertTrue(shellTotals().received < FIXTURE_SIZE)
+    }
+
+    @Test
     fun liveAppFilterChangePreservesTrafficAndResumesWithoutLogin() {
         val profile = profile()
         start(profile)
@@ -144,8 +191,8 @@ class VpnTrafficIntegrationTest {
 
         activity.onActivity {
             profile.mPrefs.edit()
-                .putString("per_app_mode", "exclude")
-                .putStringSet("per_app_list", setOf("com.android.settings"))
+                .putString(ProfileSettings.APP_MODE, "exclude")
+                .putStringSet(ProfileSettings.APP_LIST, setOf("com.android.settings"))
                 .apply()
             service.applyAppFilter()
         }
@@ -158,6 +205,17 @@ class VpnTrafficIntegrationTest {
         assertEquals(startedAt, service.startTime?.time)
         assertNull(Prompts.current.value)
     }
+
+    private fun disconnect() {
+        activity.onActivity { service.stopVPN() }
+        waitFor("VPN disconnect") {
+            Unit.takeIf { service.connectionState == OpenConnectManagementThread.STATE_DISCONNECTED }
+        }
+    }
+
+    private fun shellTotals(): TunnelBytes = totals.totals.value.apps
+        .filterKeys { "com.android.shell" in it.split(',') }
+        .values.fold(TunnelBytes()) { sum, bytes -> TunnelBytes(sum.received + bytes.received, sum.sent + bytes.sent) }
 
     private fun profile(): VpnProfile =
         requireNotNull(ProfileManager.get(repository.create(SERVER).uuid)).also(profiles::add)

@@ -18,7 +18,7 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import net.openconnect_vpn.android.data.trackers.TrackerListInfo
+import net.openconnect_vpn.android.data.trackers.TrackerLists
 import net.openconnect_vpn.android.data.trackers.TrackerStore
 
 @Composable
@@ -27,18 +27,20 @@ fun TrackersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val store = remember(context) { TrackerStore.get(context) }
     val settings by store.settings.collectAsStateWithLifecycle()
     val counts by store.counts.collectAsStateWithLifecycle()
+    val allTime by store.allTime.collectAsStateWithLifecycle()
+    val keeping by store.keepingTotals.collectAsStateWithLifecycle()
     var labels by remember { mutableStateOf(emptyMap<String, String>()) }
-    var list by remember { mutableStateOf<TrackerListInfo?>(null) }
+    var lists by remember { mutableStateOf(TrackerLists()) }
     var update by remember { mutableStateOf<ListUpdate>(ListUpdate.Idle) }
     var privateDns by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    val packages = counts.byApp.keys + counts.recent.map { it.packageName }
+    val packages = counts.byApp.keys + counts.recent.map { it.packageName } + allTime.byApp.keys
     LaunchedEffect(packages) {
         labels = withContext(Dispatchers.IO) { context.packageManager.labels(packages - "") }
     }
     LaunchedEffect(update) {
-        list = withContext(Dispatchers.IO) { store.listInfo() }
+        lists = withContext(Dispatchers.IO) { store.listInfo() }
     }
     // Private DNS is changed in the system's settings, so look again on return
     LifecycleResumeEffect(Unit) {
@@ -49,11 +51,13 @@ fun TrackersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val actions = remember(store, scope, onBack) {
         object : TrackersActions {
             override fun back() = onBack()
-            override fun setEnabled(on: Boolean) = store.setEnabled(on)
+            override fun setDuckDuckGo(on: Boolean) = store.setDuckDuckGo(on)
+            override fun setHagezi(on: Boolean) = store.setHagezi(on)
             override fun allow(domain: String) = store.allow(domain)
             override fun block(domain: String) = store.block(domain)
             override fun forget(domain: String) = store.forget(domain)
-            override fun resetCounts() = store.resetCounts()
+            override fun keepTotals() = store.setKeepingTotals(true)
+            override fun eraseTotals() = store.eraseTotals()
 
             override fun updateList() {
                 if (update == ListUpdate.Running) return
@@ -69,8 +73,8 @@ fun TrackersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
             }
         }
     }
-    val state = trackersUiState(settings, counts, labels)
-        .copy(privateDns = privateDns, list = list, update = update)
+    val state = trackersUiState(settings, counts, labels, allTime, keeping)
+        .copy(privateDns = privateDns, lists = lists, update = update)
     TrackersScreen(state, actions, modifier)
 }
 

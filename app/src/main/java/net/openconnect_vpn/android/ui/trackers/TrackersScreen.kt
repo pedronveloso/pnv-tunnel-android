@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -32,8 +33,14 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import net.openconnect_vpn.android.R
 import net.openconnect_vpn.android.data.trackers.TrackerListInfo
+import net.openconnect_vpn.android.data.trackers.TrackerLists
 import net.openconnect_vpn.android.data.trackers.normalizeDomain
 import net.openconnect_vpn.android.ui.components.ActionRow
+import net.openconnect_vpn.android.ui.components.AllTimeStatus
+import net.openconnect_vpn.android.ui.components.EraseTotalsButton
+import net.openconnect_vpn.android.ui.components.EraseTotalsDialog
+import net.openconnect_vpn.android.ui.components.Period
+import net.openconnect_vpn.android.ui.components.PeriodSelector
 import net.openconnect_vpn.android.ui.components.RowContentPadding
 import net.openconnect_vpn.android.ui.components.rowColors
 import net.openconnect_vpn.android.ui.components.SectionCard
@@ -43,17 +50,33 @@ import net.openconnect_vpn.android.ui.theme.AppTheme
 
 interface TrackersActions {
     fun back()
-    fun setEnabled(on: Boolean)
+    fun setDuckDuckGo(on: Boolean)
+    fun setHagezi(on: Boolean)
     fun allow(domain: String)
     fun block(domain: String)
     fun forget(domain: String)
-    fun resetCounts()
+    fun keepTotals()
+    fun eraseTotals()
     fun updateList()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TrackersScreen(state: TrackersUiState, actions: TrackersActions, modifier: Modifier = Modifier) {
+fun TrackersScreen(
+    state: TrackersUiState,
+    actions: TrackersActions,
+    modifier: Modifier = Modifier,
+    initialPeriod: Period = Period.SESSION,
+) {
+    var period by rememberSaveable { mutableStateOf(initialPeriod) }
+    var erasing by rememberSaveable { mutableStateOf(false) }
+    if (erasing) {
+        EraseTotalsDialog(
+            stringResource(R.string.totals_erase_trackers),
+            actions::eraseTotals,
+            onDismiss = { erasing = false },
+        )
+    }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -72,18 +95,30 @@ fun TrackersScreen(state: TrackersUiState, actions: TrackersActions, modifier: M
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            item {
-                SectionCard {
+            item(key = "switches") {
+                SectionCard(title = stringResource(R.string.trackers_switch)) {
+                    Text(
+                        stringResource(R.string.trackers_switch_summary),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
+                    )
                     SwitchRow(
-                        title = stringResource(R.string.trackers_switch),
-                        supportingText = stringResource(R.string.trackers_switch_summary),
-                        checked = state.enabled,
-                        onCheckedChange = actions::setEnabled,
+                        title = stringResource(R.string.trackers_duckduckgo),
+                        supportingText = stringResource(R.string.trackers_duckduckgo_summary),
+                        checked = state.duckDuckGo,
+                        onCheckedChange = actions::setDuckDuckGo,
+                    )
+                    SwitchRow(
+                        title = stringResource(R.string.trackers_hagezi),
+                        supportingText = stringResource(R.string.trackers_hagezi_summary),
+                        checked = state.hagezi,
+                        onCheckedChange = actions::setHagezi,
                     )
                 }
             }
-            if (state.enabled && state.privateDns) {
-                item {
+            if ((state.duckDuckGo || state.hagezi) && state.privateDns) {
+                item(key = "private dns") {
                     Text(
                         stringResource(R.string.trackers_private_dns),
                         color = MaterialTheme.colorScheme.error,
@@ -91,23 +126,40 @@ fun TrackersScreen(state: TrackersUiState, actions: TrackersActions, modifier: M
                     )
                 }
             }
-            item {
-                SectionCard(title = stringResource(R.string.trackers_blocked_title)) {
-                    InfoRow(title = NumberFormat.getIntegerInstance().format(state.total))
-                    if (state.total > 0) {
-                        ActionRow(title = stringResource(R.string.trackers_reset), onClick = actions::resetCounts)
-                    }
-                }
+            item(key = "period") { PeriodSelector(period, onSelect = { period = it }) }
+            when (period) {
+                Period.SESSION -> session(state, actions)
+                Period.ALL_TIME -> allTime(state.allTime, actions, onErase = { erasing = true })
             }
-            if (state.apps.isNotEmpty()) {
-                item { AppCounts(state.apps) }
-            }
-            if (state.recent.isNotEmpty()) {
-                item { Recent(state.recent, onAllow = actions::allow) }
-            }
-            item { Rules(state.allowed, state.blocked, actions) }
-            item { ListCard(state.list, state.update, onUpdate = actions::updateList) }
+            item(key = "rules") { Rules(state.allowed, state.blocked, actions) }
+            item(key = "lists") { ListCard(state.lists, state.update, onUpdate = actions::updateList) }
         }
+    }
+}
+
+private fun LazyListScope.session(state: TrackersUiState, actions: TrackersActions) {
+    item(key = "count") { BlockedCount(state.total) }
+    if (state.apps.isNotEmpty()) {
+        item(key = "apps") { AppCounts(state.apps) }
+    }
+    if (state.recent.isNotEmpty()) {
+        item(key = "recent") { Recent(state.recent, onAllow = actions::allow) }
+    }
+}
+
+private fun LazyListScope.allTime(state: AllTimeBlocksUiState, actions: TrackersActions, onErase: () -> Unit) {
+    val hasData = state.total > 0
+    item(key = "status") { AllTimeStatus(state.keeping, hasData, state.since, onTurnOn = actions::keepTotals) }
+    if (!hasData) return
+    item(key = "total") { BlockedCount(state.total) }
+    item(key = "total apps") { AppCounts(state.apps) }
+    item(key = "erase") { EraseTotalsButton(onErase) }
+}
+
+@Composable
+private fun BlockedCount(total: Long, modifier: Modifier = Modifier) {
+    SectionCard(modifier, title = stringResource(R.string.trackers_blocked_title)) {
+        InfoRow(title = NumberFormat.getIntegerInstance().format(total))
     }
 }
 
@@ -216,18 +268,10 @@ private fun DomainDialog(title: String, onDismiss: () -> Unit, onAdd: (String) -
 }
 
 @Composable
-private fun ListCard(list: TrackerListInfo?, update: ListUpdate, onUpdate: () -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    SectionCard(modifier, title = stringResource(R.string.trackers_list)) {
-        if (list != null) {
-            InfoRow(
-                title = stringResource(R.string.trackers_list_domains, list.domains),
-                supportingText = stringResource(
-                    if (list.downloaded) R.string.trackers_list_downloaded else R.string.trackers_list_bundled,
-                    DateUtils.formatDateTime(context, list.version, DateUtils.FORMAT_SHOW_YEAR),
-                ),
-            )
-        }
+private fun ListCard(lists: TrackerLists, update: ListUpdate, onUpdate: () -> Unit, modifier: Modifier = Modifier) {
+    SectionCard(modifier, title = stringResource(R.string.trackers_lists)) {
+        lists.duckDuckGo?.let { ListRow(stringResource(R.string.trackers_duckduckgo), it) }
+        lists.hagezi?.let { ListRow(stringResource(R.string.trackers_hagezi), it) }
         ActionRow(
             title = stringResource(R.string.trackers_update),
             supportingText = when (update) {
@@ -242,13 +286,33 @@ private fun ListCard(list: TrackerListInfo?, update: ListUpdate, onUpdate: () ->
     }
 }
 
+@Composable
+private fun ListRow(name: String, list: TrackerListInfo, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val from = stringResource(
+        if (list.downloaded) R.string.trackers_list_downloaded else R.string.trackers_list_bundled,
+        DateUtils.formatDateTime(context, list.version, DateUtils.FORMAT_SHOW_YEAR),
+    )
+    InfoRow(
+        title = name,
+        modifier = modifier,
+        supportingText = stringResource(
+            R.string.two_details,
+            stringResource(R.string.trackers_list_domains, list.domains),
+            from,
+        ),
+    )
+}
+
 private object NoTrackersActions : TrackersActions {
     override fun back() = Unit
-    override fun setEnabled(on: Boolean) = Unit
+    override fun setDuckDuckGo(on: Boolean) = Unit
+    override fun setHagezi(on: Boolean) = Unit
     override fun allow(domain: String) = Unit
     override fun block(domain: String) = Unit
     override fun forget(domain: String) = Unit
-    override fun resetCounts() = Unit
+    override fun keepTotals() = Unit
+    override fun eraseTotals() = Unit
     override fun updateList() = Unit
 }
 
@@ -258,12 +322,15 @@ private fun TrackersScreenPreview() {
     AppTheme {
         TrackersScreen(
             TrackersUiState(
-                enabled = true,
+                duckDuckGo = true,
                 total = 1_284,
                 apps = persistentListOf(AppBlocks("com.example.news", "News", 912), AppBlocks("", null, 3)),
                 recent = persistentListOf(RecentBlock("a.applovin.com", "com.example.game", "Game", 0)),
                 allowed = persistentListOf("example.com"),
-                list = TrackerListInfo(272, 1_688_648_647_512, downloaded = false),
+                lists = TrackerLists(
+                    TrackerListInfo(272, 1_688_648_647_512, downloaded = false),
+                    TrackerListInfo(102_131, 1_798_758_060_000, downloaded = true),
+                ),
             ),
             NoTrackersActions,
         )

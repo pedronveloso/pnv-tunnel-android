@@ -21,8 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.openconnect_vpn.android.core.DeviceStateReceiver
 import net.openconnect_vpn.android.core.OpenVpnService
+import net.openconnect_vpn.android.data.AppSettings
+import net.openconnect_vpn.android.data.totals.TrafficTotalsStore
+import net.openconnect_vpn.android.data.trackers.TrackerStore
 
 @Composable
 fun SettingsRoute(
@@ -33,6 +37,10 @@ fun SettingsRoute(
     val activity = LocalActivity.current
     val prefs = remember(context) { PreferenceManager.getDefaultSharedPreferences(context) }
     var state by remember { mutableStateOf(read(context, prefs)) }
+    val trafficTotals = remember(context) { TrafficTotalsStore.get(context) }
+    val keepTrafficTotals by trafficTotals.keeping.collectAsStateWithLifecycle()
+    val trackers = remember(context) { TrackerStore.get(context) }
+    val keepTrackerTotals by trackers.keepingTotals.collectAsStateWithLifecycle()
 
     // the system's notification settings may have changed while we were away
     LifecycleResumeEffect(Unit) {
@@ -50,17 +58,21 @@ fun SettingsRoute(
         }
     }
 
-    val actions = remember(context, prefs, permission, onClose) {
+    val actions = remember(context, prefs, permission, trafficTotals, trackers, onClose) {
         val readState = { read(context, prefs) }
         val openNotificationSettings = context::openNotificationSettings
         object : SettingsActions {
             override fun back() = onClose()
 
-            override fun setReconnectOnNetworkChange(on: Boolean) = setForSession("netchangereconnect", on)
+            override fun setKeepTrafficTotals(on: Boolean) = trafficTotals.setKeeping(on)
 
-            override fun setPauseWhenScreenOff(on: Boolean) = setForSession("screenoff", on)
+            override fun setKeepTrackerTotals(on: Boolean) = trackers.setKeepingTotals(on)
 
-            override fun setVerboseLog(on: Boolean) = setForSession("trace_log", on)
+            override fun setReconnectOnNetworkChange(on: Boolean) = setForSession(AppSettings.RECONNECT_ON_NETWORK_CHANGE, on)
+
+            override fun setPauseWhenScreenOff(on: Boolean) = setForSession(AppSettings.PAUSE_ON_SCREEN_OFF, on)
+
+            override fun setVerboseLog(on: Boolean) = setForSession(AppSettings.VERBOSE_LOG, on)
 
             override fun setStatusNotification(on: Boolean) {
                 prefs.edit { putBoolean(OpenVpnService.PREF_STATUS_NOTIFICATION, on) }
@@ -90,18 +102,19 @@ fun SettingsRoute(
             }
         }
     }
-    SettingsScreen(state, actions, modifier)
+    val shown = state.copy(keepTrafficTotals = keepTrafficTotals, keepTrackerTotals = keepTrackerTotals)
+    SettingsScreen(shown, actions, modifier)
 }
 
 private fun read(context: Context, prefs: SharedPreferences): SettingsUiState {
     val defaults = SettingsUiState()
     return SettingsUiState(
-        reconnectOnNetworkChange = prefs.getBoolean("netchangereconnect", defaults.reconnectOnNetworkChange),
-        pauseWhenScreenOff = prefs.getBoolean("screenoff", defaults.pauseWhenScreenOff),
+        reconnectOnNetworkChange = prefs.getBoolean(AppSettings.RECONNECT_ON_NETWORK_CHANGE, defaults.reconnectOnNetworkChange),
+        pauseWhenScreenOff = prefs.getBoolean(AppSettings.PAUSE_ON_SCREEN_OFF, defaults.pauseWhenScreenOff),
         statusNotification = prefs.getBoolean(OpenVpnService.PREF_STATUS_NOTIFICATION, defaults.statusNotification),
         notificationsBlocked =
         !context.getSystemService(NotificationManager::class.java).areNotificationsEnabled(),
-        verboseLog = prefs.getBoolean("trace_log", defaults.verboseLog),
+        verboseLog = prefs.getBoolean(AppSettings.VERBOSE_LOG, defaults.verboseLog),
     )
 }
 

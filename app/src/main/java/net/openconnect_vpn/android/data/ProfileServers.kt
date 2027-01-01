@@ -21,7 +21,7 @@ object ProfileServers {
         val scope = if (endpoint == original) "" else {
             val hash = MessageDigest.getInstance("SHA-256").digest(endpoint.toByteArray())
                 .joinToString("") { "%02x".format(it) }
-            "ENDPOINT-$hash-"
+            "${SignInKeys.ENDPOINT_PREFIX}$hash-"
         }
         return ServerSession(
             selection.selected.address,
@@ -77,7 +77,7 @@ object ProfileServers {
     }
 
     fun forgetSaved(prefs: SharedPreferences) {
-        prefs.edit { prefs.all.keys.filter { isSignInKey(it) || it.startsWith("ENDPOINT-") }.forEach(::remove) }
+        prefs.edit { prefs.all.keys.filter { isSignInKey(it) || it.startsWith(SignInKeys.ENDPOINT_PREFIX) }.forEach(::remove) }
     }
 
     private fun JSONObject.server() = Server(getString("address"), getString("name"), location())
@@ -87,8 +87,8 @@ object ProfileServers {
 }
 
 internal fun isSignInKey(key: String): Boolean =
-    key.startsWith("FORMDATA-") || key.startsWith("ACCEPTED-CERT-") ||
-        key == "authgroup" || key == "password_field" || key == "password_field_save"
+    key.startsWith(SignInKeys.FORM_PREFIX) || key.startsWith(SignInKeys.CERTIFICATE_PREFIX) ||
+        key == SignInKeys.AUTH_GROUP || key == SignInKeys.PASSWORD_FIELD || key == SignInKeys.PASSWORD_FORM
 
 /** The address, display location and sign-in namespace are fixed for an entire VPN session. */
 data class ServerSession(

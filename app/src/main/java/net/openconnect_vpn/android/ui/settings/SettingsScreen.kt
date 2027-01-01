@@ -33,6 +33,8 @@ data class SettingsUiState(
     val statusNotification: Boolean = true,
     val notificationsBlocked: Boolean = false,
     val verboseLog: Boolean = false,
+    val keepTrafficTotals: Boolean = false,
+    val keepTrackerTotals: Boolean = false,
 )
 
 interface SettingsActions {
@@ -45,6 +47,10 @@ interface SettingsActions {
     fun setStatusNotification(on: Boolean)
 
     fun setVerboseLog(on: Boolean)
+
+    fun setKeepTrafficTotals(on: Boolean)
+
+    fun setKeepTrackerTotals(on: Boolean)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,6 +103,20 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                     onCheckedChange = actions::setStatusNotification,
                 )
             }
+            SectionCard(title = stringResource(R.string.totals_section)) {
+                SwitchRow(
+                    title = stringResource(R.string.totals_traffic_title),
+                    supportingText = stringResource(R.string.totals_traffic_summary),
+                    checked = state.keepTrafficTotals,
+                    onCheckedChange = actions::setKeepTrafficTotals,
+                )
+                SwitchRow(
+                    title = stringResource(R.string.totals_trackers_title),
+                    supportingText = stringResource(R.string.totals_trackers_summary),
+                    checked = state.keepTrackerTotals,
+                    onCheckedChange = actions::setKeepTrackerTotals,
+                )
+            }
             SectionCard(title = stringResource(R.string.log)) {
                 SwitchRow(
                     title = stringResource(R.string.trace_log),
@@ -115,6 +135,8 @@ private object NoSettingsActions : SettingsActions {
     override fun setPauseWhenScreenOff(on: Boolean) = Unit
     override fun setStatusNotification(on: Boolean) = Unit
     override fun setVerboseLog(on: Boolean) = Unit
+    override fun setKeepTrafficTotals(on: Boolean) = Unit
+    override fun setKeepTrackerTotals(on: Boolean) = Unit
 }
 
 @AppPreviews

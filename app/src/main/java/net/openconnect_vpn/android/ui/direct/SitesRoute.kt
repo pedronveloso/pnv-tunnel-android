@@ -52,7 +52,7 @@ fun SitesRoute(
     val message by viewModel.message.collectAsStateWithLifecycle()
 
     val snackbar = remember { SnackbarHostState() }
-    val turnOn = stringResource(R.string.route_test_turn_on)
+    val turnOn = stringResource(R.string.turn_on)
     LaunchedEffect(message) {
         message?.let { notice ->
             viewModel.messageShown()

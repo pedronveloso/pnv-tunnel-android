@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.openconnect_vpn.android.api.GrantPermissionsActivity
 import net.openconnect_vpn.android.data.Profile
 import net.openconnect_vpn.android.data.ProfileServer
+import net.openconnect_vpn.android.data.totals.TrafficTotalsStore
 
 @Composable
 fun HomeRoute(
@@ -33,6 +34,9 @@ fun HomeRoute(
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val connectProfile = context::connect
+    val totalsStore = remember(context) { TrafficTotalsStore.get(context) }
+    val keepTotals by totalsStore.keeping.collectAsStateWithLifecycle()
+    val totals by totalsStore.totals.collectAsStateWithLifecycle()
 
     // A profile to connect to once the connection being replaced has closed.
     var switchingTo by rememberSaveable { mutableStateOf<String?>(null) }
@@ -86,7 +90,7 @@ fun HomeRoute(
             override fun openLink(url: String) = onOpenLink(url)
         }
     }
-    HomeScreen(state, actions, modifier)
+    HomeScreen(state.copy(trafficTotals = keepTotals || !totals.isEmpty), actions, modifier)
 }
 
 private fun Context.connect(uuid: String) {

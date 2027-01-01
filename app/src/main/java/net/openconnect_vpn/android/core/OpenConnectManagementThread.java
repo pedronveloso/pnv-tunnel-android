@@ -66,17 +66,21 @@ import org.infradead.libopenconnect.LibOpenConnect.VPNStats;
 import net.openconnect_vpn.android.AuthFormHandler;
 import net.openconnect_vpn.android.R;
 import net.openconnect_vpn.android.VpnProfile;
+import net.openconnect_vpn.android.data.AppSettings;
 import net.openconnect_vpn.android.data.Cidr;
 import net.openconnect_vpn.android.data.DirectDomains;
 import net.openconnect_vpn.android.data.DirectRoutes;
 import net.openconnect_vpn.android.data.DirectSites;
+import net.openconnect_vpn.android.data.ProfileSettings;
 import net.openconnect_vpn.android.data.ResolvedSite;
+import net.openconnect_vpn.android.data.SignInKeys;
 import net.openconnect_vpn.android.data.TwoStepLogin;
 import net.openconnect_vpn.android.data.TunnelTrafficSession;
 import net.openconnect_vpn.android.data.TunnelTrafficSnapshot;
 import net.openconnect_vpn.android.data.ServerSession;
 import net.openconnect_vpn.android.data.trackers.TrackerBlocker;
 import net.openconnect_vpn.android.data.trackers.TrackerStore;
+import net.openconnect_vpn.android.data.totals.TrafficTotalsStore;
 
 public class OpenConnectManagementThread implements Runnable, OpenVPNManagement {
 
@@ -156,27 +160,27 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
     private void updateStatPref(final String key) {
     	long count = mPrefs.getLong(key, 0) + 1;
     	long now = System.currentTimeMillis();
-    	long first = mPrefs.getLong(key + "_first", now);
+    	long first = mPrefs.getLong(key + ProfileSettings.STAT_FIRST_SUFFIX, now);
 
     	SharedPreferences.Editor ed = mPrefs.edit();
     	ed.putLong(key, count);
-    	ed.putLong(key + "_first", first);
-    	ed.putLong(key + "_prev", now);
+    	ed.putLong(key + ProfileSettings.STAT_FIRST_SUFFIX, first);
+    	ed.putLong(key + ProfileSettings.STAT_LATEST_SUFFIX, now);
     	ed.apply();
     }
 
     private void logOneStat(final String key) {
     	long count = mPrefs.getLong(key, 0);
-    	long first = mPrefs.getLong(key + "_first", 0);
-    	long prev = mPrefs.getLong(key + "_prev", 0);
+    	long first = mPrefs.getLong(key + ProfileSettings.STAT_FIRST_SUFFIX, 0);
+    	long prev = mPrefs.getLong(key + ProfileSettings.STAT_LATEST_SUFFIX, 0);
 
     	log("STAT: " + key + "=" + count + "; first=" + formatTime(first) + "; prev=" + formatTime(prev));
     }
 
     private void logStats() {
-    	logOneStat("attempt");
-    	logOneStat("connect");
-    	logOneStat("cancel");
+    	logOneStat(ProfileSettings.STAT_ATTEMPTS);
+    	logOneStat(ProfileSettings.STAT_CONNECTS);
+    	logOneStat(ProfileSettings.STAT_CANCELS);
     }
 
     private void log(String msg) {
@@ -185,7 +189,7 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 
     private boolean isCertAccepted(String hash) {
     	if (mAcceptedCerts.containsKey(hash) ||
-                getStringPref(mServer.key("ACCEPTED-CERT-" + hash)).equals("true")) {
+                getStringPref(mServer.key(SignInKeys.CERTIFICATE_PREFIX + hash)).equals("true")) {
     		return true;
     	}
     	return false;
@@ -194,7 +198,7 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
     private void acceptCert(String hash, boolean save) {
 		mAcceptedCerts.put(hash, true);
 		if (save) {
-			putStringPref(mServer.key("ACCEPTED-CERT-" + hash), "true");
+			putStringPref(mServer.key(SignInKeys.CERTIFICATE_PREFIX + hash), "true");
 		}
     }
 
@@ -362,11 +366,14 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 	public void run() {
 		logStats();
 
+		TrafficTotalsStore.Recorder totals = TrafficTotalsStore.get(mContext).record(traffic);
 		try {
 			if (!runVPN()) {
 				log("VPN terminated with errors");
 			}
 		} finally {
+			totals.finish();
+			TrackerStore.get(mContext).flush();
 			traffic.close();
 		}
 		setState(STATE_DISCONNECTED);
@@ -525,7 +532,7 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 		String s;
 		int ret = 0;
 
-		s = getStringPref("vpn_protocol");
+		s = getStringPref(ProfileSettings.PROTOCOL);
 		if (s != null && s.length() > 0)
 			ret = mOC.setProtocol(s);
 		if (ret < 0) {
@@ -539,16 +546,16 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 			if (!PATH.startsWith(mFilesDir)) {
 				PATH = mFilesDir + ":" + PATH;
 			}
-			s = prefToTempFile("custom_csd_wrapper", true);
+			s = prefToTempFile(ProfileSettings.CSD_WRAPPER, true);
 			mOC.setCSDWrapper(s != null ? s : (mFilesDir + File.separator + "android_csd_" + mOC.getProtocol() + ".sh"), mCacheDir, PATH);
 
-			s = prefToTempFile("ca_certificate", false);
+			s = prefToTempFile(ProfileSettings.CA_CERTIFICATE, false);
 			if (s != null) {
 				mOC.setCAFile(s);
 			}
 
-			s = prefToTempFile("user_certificate", false);
-			String key = prefToTempFile("private_key", false);
+			s = prefToTempFile(ProfileSettings.USER_CERTIFICATE, false);
+			String key = prefToTempFile(ProfileSettings.PRIVATE_KEY, false);
 			if (s != null) {
 				if (key == null) {
 					// assume the file contains the cert + key
@@ -562,10 +569,10 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 			return false;
 		}
 
-		mOC.setXMLPost(!getBoolPref("disable_xml_post"));
-		mOC.setPFS(getBoolPref("require_pfs"));
+		mOC.setXMLPost(!getBoolPref(ProfileSettings.NO_XML_POST));
+		mOC.setPFS(getBoolPref(ProfileSettings.PFS));
 
-		String os = getStringPref("reported_os");
+		String os = getStringPref(ProfileSettings.REPORTED_OS);
 		mOC.setReportedOS(os);
 		if (os.equals("android") || os.equals("apple-ios")) {
 			// if ocserv sees the X-AnyConnect-Identifier-* "mobile headers" it
@@ -573,9 +580,9 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 			mOC.setMobileInfo("1.0", os, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
 		}
 
-		if (getBoolPref("dpd_override")) {
+		if (getBoolPref(ProfileSettings.DPD_OVERRIDE)) {
 			try {
-				int dpd = Integer.parseInt(getStringPref("dpd_value"));
+				int dpd = Integer.parseInt(getStringPref(ProfileSettings.DPD_VALUE));
 				if (dpd > 0) {
 					mOC.setDPD(dpd);
 				}
@@ -584,8 +591,8 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 			}
 		}
 
-		s = getStringPref("software_token");
-		String token = getStringPref("token_string");
+		s = getStringPref(ProfileSettings.SOFTWARE_TOKEN);
+		String token = getStringPref(ProfileSettings.TOKEN);
 
 		if (s.equals("securid")) {
 			ret = mOC.setTokenMode(LibOpenConnect.OC_TOKEN_MODE_STOKEN, token);
@@ -597,10 +604,10 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 			return false;
 		}
 
-		if (!getBoolPref("use_dtls"))
+		if (!getBoolPref(ProfileSettings.DTLS))
 				mOC.disableDTLS();
 
-		String sni = getStringPref("sni");
+		String sni = getStringPref(ProfileSettings.SNI);
 		if (!sni.isEmpty()) {
 			mOC.setSNI(sni);
 		}
@@ -611,7 +618,7 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 	}
 
 	private void updateLogLevel() {
-		if (mAppPrefs.getBoolean("trace_log", false)) {
+		if (mAppPrefs.getBoolean(AppSettings.VERBOSE_LOG, false)) {
 			mOC.setLogLevel(LibOpenConnect.PRG_TRACE);
 		} else {
 			mOC.setLogLevel(LibOpenConnect.PRG_DEBUG);
@@ -619,7 +626,7 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 	}
 
 	private boolean getSubnetPref(ArrayList<String> subnets) {
-		for (String s : getStringPref("split_tunnel_networks").split("[,\\s]+")) {
+		for (String s : getStringPref(ProfileSettings.ROUTE_NETWORKS).split("[,\\s]+")) {
 			if (s.equals("")) {
 				continue;
 			}
@@ -691,7 +698,7 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 	private void addDirectRoutes(VpnService.Builder b, LibOpenConnect.IPInfo ip, ArrayList<String> subnets,
 			ArrayList<String> dns) {
 		mDirectExcluded = 0;
-		if (!getBoolPref("direct_sites") || mSkipDirect) {
+		if (!getBoolPref(ProfileSettings.DIRECT_SITES) || mSkipDirect) {
 			return;
 		}
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
@@ -785,9 +792,9 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 		ArrayList<String> subnets = new ArrayList<String>(), dns = ip.DNS;
 		String domain = ip.domain;
 
-		if (getStringPref("split_tunnel_mode").equals("on_vpn_dns")) {
+		if (getStringPref(ProfileSettings.ROUTES).equals("on_vpn_dns")) {
 			getSubnetPref(subnets);
-		} else if (getStringPref("split_tunnel_mode").equals("on_uplink_dns")) {
+		} else if (getStringPref(ProfileSettings.ROUTES).equals("on_uplink_dns")) {
 			getSubnetPref(subnets);
 			dns = new ArrayList<String>();
 			domain = null;
@@ -796,10 +803,10 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 			addDefaultRoutes(b, ip, subnets);
 		}
 		addSubnetRoutes(b, ip, subnets);
-		if (!getStringPref("split_tunnel_mode").equals("on_vpn_dns")
-				&& !getStringPref("split_tunnel_mode").equals("on_uplink_dns")) {
+		if (!getStringPref(ProfileSettings.ROUTES).equals("on_vpn_dns")
+				&& !getStringPref(ProfileSettings.ROUTES).equals("on_uplink_dns")) {
 			addDirectRoutes(b, ip, subnets, dns);
-		} else if (getBoolPref("direct_sites")) {
+		} else if (getBoolPref(ProfileSettings.DIRECT_SITES)) {
 			log("Direct websites: not used with these routes");
 		}
 
@@ -825,7 +832,7 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 	}
 
 	/*
-	 * Per-app VPN.  Depending on "per_app_mode" the "per_app_list" set of package
+	 * Per-app VPN.  Depending on ProfileSettings.APP_MODE the ProfileSettings.APP_LIST set of package
 	 * names is either the exclusive set of apps allowed onto the tunnel ("include")
 	 * or the set of apps excluded from it ("exclude").  In "all" mode (the default)
 	 * every app uses the tunnel and nothing is configured here.  Unknown/uninstalled
@@ -835,14 +842,14 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 	 * allowed app would send *every* app through the tunnel.
 	 */
 	private boolean setAppFilter(VpnService.Builder b) {
-		String mode = getStringPref("per_app_mode");
+		String mode = getStringPref(ProfileSettings.APP_MODE);
 		boolean include = mode.equals("include");
 		if (!include && !mode.equals("exclude")) {
 			return true;
 		}
 
 		int applied = 0;
-		for (String pkg : getStringSetPref("per_app_list")) {
+		for (String pkg : getStringSetPref(ProfileSettings.APP_LIST)) {
 			try {
 				if (include) {
 					b.addAllowedApplication(pkg);
@@ -900,14 +907,14 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 	}
 
 	private boolean runVPN() {
-		updateStatPref("attempt");
+		updateStatPref(ProfileSettings.STAT_ATTEMPTS);
 
 		mFilesDir = mContext.getFilesDir().getPath();
 		mCacheDir = mContext.getCacheDir().getPath();
 		extractBinaries();
 
-		String userAgent = getBoolPref("reported_user_agent_override")
-			? getStringPref("reported_user_agent") : null;
+		String userAgent = getBoolPref(ProfileSettings.USER_AGENT_OVERRIDE)
+			? getStringPref(ProfileSettings.USER_AGENT) : null;
 
 		setState(STATE_CONNECTING);
 		Consumer<VPNStats> onStats = stats -> mOpenVPNService.setStats(this, stats);
@@ -934,12 +941,12 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 				log("Error obtaining cookie");
 				errorAlert();
 			} else {
-				updateStatPref("cancel");
+				updateStatPref(ProfileSettings.STAT_CANCELS);
 			}
 			return false;
 		} else if (ret > 0) {
 			log("User canceled auth dialog");
-			updateStatPref("cancel");
+			updateStatPref(ProfileSettings.STAT_CANCELS);
 			return false;
 		}
 
@@ -965,9 +972,9 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 			return false;
 		}
 		setState(STATE_CONNECTED);
-		updateStatPref("connect");
+		updateStatPref(ProfileSettings.STAT_CONNECTS);
 
-		if(getBoolPref("use_dtls"))
+		if(getBoolPref(ProfileSettings.DTLS))
 			mOC.setupDTLS(60);
 
 		while (true) {
