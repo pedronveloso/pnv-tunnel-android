@@ -82,7 +82,8 @@ Dependabot opens update pull requests for Gradle and GitHub Actions once a month
 The native library versions in `external/Makefile` are updated by hand.
 
 Set the `OPENCODE_API_KEY` repository secret to enable advisory OpenCode
-comments on ready pull requests from trusted branches in this repository. The
+reviews of ready pull requests from trusted branches in this repository.
+Findings are posted as resolvable comments on the changed lines. The
 review sends the PR diff and relevant source context to OpenCode's model
 provider.
 
